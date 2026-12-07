@@ -1822,7 +1822,7 @@
     },
     {
       "name": "upsert_rewrite_rule",
-      "description": "Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks device host-wildcard support before saving; disabling an existing policy remains available. To update, ensure the rule object has an 'id'.",
+      "description": "Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks device host-wildcard support before saving; disabling an existing policy remains available. To update, ensure the rule object has an 'id'. Returns id_text and persisted/runtime_applied/apply_deferred. If persisted=true, use that id for changes or retry reload; never create a duplicate after a runtime failure.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

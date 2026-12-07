@@ -18,6 +18,12 @@ This reference describes the current App/WebControl contract and how the public 
 
 The rule API is not a field-level patch API. Keep unrelated actions and stable group_key values during edits. A rule delete and a script delete are separate operations. Read-only inspection does not require starting capture. There is no dedicated MCP tool to change the global Rewrite or JS switches; use the App when required.
 
+## Mutation outcomes
+
+upsert_rewrite_rule and delete_rewrite_rule return a JSON outcome with id_text, persisted, runtime_applied and apply_deferred. Copy the returned id_text into rule.id for later changes. Large identifiers are returned as exact decimal strings.
+
+A runtime reload can fail after the phone has already committed the rule. When persisted=true, do not create the rule again or repeat the deletion: use reload_rewrite_runtime (POST /api/rewrite/reload), or edit the existing returned id_text if the stored rule needs correction. error_code and error_details retain the device diagnostics, and retry_endpoint names the reload route. An apply_deferred=true result is a successful save while the VPN is not running. If an older device or a lost connection leaves persisted=null, inspect list_rewrite_rules before retrying; the MCP does not assume the write was rolled back.
+
 ## Policy metadata and groups
 
 Policy metadata accepts name, enabled, priority, and an optional local id for updates. Match conditions belong to groups. Do not send database timestamps, DRM flags, expiration, share codes, draft markers, or old flat matchHost/matchPath fields.

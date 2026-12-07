@@ -4,6 +4,7 @@ import { z } from "zod";
 import { lemonApi } from "./apiClient";
 import { registerDeviceFileTools } from "./deviceFiles";
 import { rewritePolicyID, rewritePolicyIDSchema, validateRewritePolicyID } from "./rewriteIdentifiers";
+import { rewriteMutationFailure, rewriteMutationResult } from "./rewriteMutation";
 import { formatByteContent } from "./byteContent";
 import { formatTextFileContent, isTextFilePath } from "./fileContent";
 import {
@@ -1012,16 +1013,19 @@ export function registerTools(server: McpServer) {
 
   // 22. upsert_rewrite_rule
   server.registerTool("upsert_rewrite_rule", {
-    description: "Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks device host-wildcard support before saving; disabling an existing policy remains available. To update, ensure the rule object has an 'id'.",
+    description: "Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks device host-wildcard support before saving; disabling an existing policy remains available. To update, ensure the rule object has an 'id'. Returns id_text and persisted/runtime_applied/apply_deferred. If persisted=true, use that id for changes or retry reload; never create a duplicate after a runtime failure.",
     inputSchema: {
       rule_json: z.string().describe("JSON string specifying Policy metadata. For updates set id to the original id_text decimal string, or a safe positive integer. Omit id_text and read-only fields. Unsafe numeric ids are rejected. Example: {\"name\":\"Mock API\",\"enabled\":true,\"priority\":100}"),
       groups_json: z.string().describe("JSON string array of MatchGroup objects. Each group has group_key, order, match_mode (default/expression), match_expression, host/path/query/method conditions (AND in default mode) and actions. Host eq/prefix/suffix/contains accept * and ? on supported devices; leading *. includes the root domain. Multiple groups are evaluated in order without short-circuiting."),
       remote_scripts_json: z.string().optional().describe("Optional JSON array from prepare_remote_rewrite_script. New resources: {temporary_id:string,name,token}, IDs 9000000000000000..9007199254740991 referenced by actions. Shared source edits: {temporary_id:string,script_id,source_generation,active_revision,name,token}, using current metadata. The iPhone commits resources and the parent rule atomically.")
     }
   }, async ({ rule_json, groups_json, remote_scripts_json }) => {
+    let requestedID: unknown;
+    let mutationRequested = false;
     try {
       const rule = JSON.parse(rule_json);
       validateRewritePolicyID(rule);
+      requestedID = rule.id;
       const groups = JSON.parse(groups_json);
       const targetActions = Array.isArray(groups) ? groups.flatMap((group: any) => group.actions || [])
         .filter((action: any) => requestTargetActions.includes(action.action)) : [];
@@ -1047,18 +1051,16 @@ export function registerTools(server: McpServer) {
       }
       const remote = remote_scripts_json === undefined ? {} : { remote_scripts: JSON.parse(remote_scripts_json) };
       // iOS takes POST /api/rewrite with json: { rule: { ... }, groups: [ ... ] }
-      let res: any;
+      let res: unknown;
+      mutationRequested = true;
       if (rule.id !== undefined) {
         res = await lemonApi.put('/api/rewrite', { rule, groups, ...remote });
       } else {
         res = await lemonApi.post('/api/rewrite', { rule, groups, ...remote });
       }
-      if (res && res.success === false) {
-        throw new Error(res.err_msg || "Unknown iOS backend error");
-      }
-      return { content: [{ type: "text", text: "Successfully upserted rewrite rule." }] };
-    } catch (error: any) {
-      return { content: [{ type: "text", text: `Failed: ${error.message}` }], isError: true };
+      return rewriteMutationResult(res, "upsert", requestedID);
+    } catch (error: unknown) {
+      return rewriteMutationFailure(error, "upsert", requestedID, mutationRequested);
     }
   });
 
@@ -1067,13 +1069,14 @@ export function registerTools(server: McpServer) {
     description: "Delete a rewrite rule by its exact id_text decimal string, or a safe positive integer. Large JavaScript numbers are rejected to prevent deleting the wrong policy. Use list_rewrite_rules id_text or SELECT CAST(id AS TEXT) to obtain the original identifier.",
     inputSchema: { id: rewritePolicyIDSchema }
   }, async ({ id }) => {
+    let mutationRequested = false;
     try {
       const exactID = rewritePolicyID(id);
-      const result = await lemonApi.delete<any>(`/api/rewrite?id=${exactID}`);
-      if (result && result.success === false) throw new Error(result.err_msg || "Unknown iOS backend error");
-      return { content: [{ type: "text", text: "Successfully deleted rewrite rule." }] };
-    } catch (error: any) {
-      return { content: [{ type: "text", text: `Failed: ${error.message}` }], isError: true };
+      mutationRequested = true;
+      const result = await lemonApi.delete<unknown>(`/api/rewrite?id=${exactID}`);
+      return rewriteMutationResult(result, "delete", exactID);
+    } catch (error: unknown) {
+      return rewriteMutationFailure(error, "delete", id, mutationRequested);
     }
   });
 
