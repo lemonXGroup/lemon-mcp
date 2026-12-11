@@ -1,10 +1,39 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-11-12",
+  "checkedAt": "2026-12-11",
   "scope": "current-public-mcp",
-  "toolCount": 71,
+  "toolCount": 77,
   "resourceCount": 2,
   "tools": [
+    {
+      "name": "get_mcp_info",
+      "description": "Reports the running LemonMCP version and most recent update-check result without contacting the iPhone or network. Updating files requires restarting this MCP service before its running version changes.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_mcp_update",
+      "description": "Reads the official static version.json to check for a newer stable LemonMCP. Successful results are cached for 24 hours; force bypasses the cache. Network failures return unavailable and do not affect the iPhone connection. Reports a local update command and restart guidance; does not install or execute an update.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "force": {
+            "default": false,
+            "description": "Ignore cached results and check the remote version file now.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "force"
+        ],
+        "additionalProperties": false
+      }
+    },
     {
       "name": "list_device_files",
       "description": "Lists existing files in one directory on the operated iPhone's App Group, without uploading or changing files. path is relative; empty means the root. offset/limit slice MCP output only; the current iOS endpoint still enumerates the complete directory. MockFiles candidates include a config JSON string and 2 MiB budget, but metadata does not prove UTF-8/content validity. Use select_mock_file to validate and import/reuse an existing phone file. Reuse fetch_device_file only when content inspection is needed. This is not the iOS Files/iCloud picker.",
@@ -86,6 +115,83 @@
         },
         "required": [
           "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_tunnel_memory_diagnostics",
+      "description": "Reads PacketTunnel physical footprint and sampled component memory diagnostics, including body admission, SQLite caches, JavaScript heaps, active flows, and idle prewarmed sockets. Byte values describe different scopes and may overlap; they must not be summed. Check availability, session, sample ages, and per-component availability before comparing values. This does not report the host app RSS or change capture settings.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_websocket_records",
+      "description": "Pages captured WebSocket messages or raw frames using bounded previews. Capture state and gap records distinguish incomplete capture from missing traffic.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "before": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "kind": {
+            "default": "message",
+            "type": "string",
+            "enum": [
+              "message",
+              "frame"
+            ]
+          },
+          "q": {
+            "default": "",
+            "type": "string",
+            "maxLength": 4096
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "trace_id",
+          "kind",
+          "q",
+          "limit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_websocket_record",
+      "description": "Reads one WebSocket record's saved original and forwarded payloads (base64). Check capture_state and capture_reason before interpreting saved content as complete.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "trace_id",
+          "id"
         ],
         "additionalProperties": false
       }
@@ -196,7 +302,8 @@
               "type": "string",
               "enum": [
                 "onRequest",
-                "onResponse"
+                "onResponse",
+                "onWebSocketMessage"
               ]
             }
           }
@@ -1063,7 +1170,7 @@
     },
     {
       "name": "get_captured_request",
-      "description": "Reads one complete captured request/response by transaction_id, trace_id, or the legacy database id returned by search_traffic_previews. Body metadata distinguishes missing, empty, text, and binary-file payloads.",
+      "description": "Reads one captured request/response with metadata and bounded text previews by transaction_id, trace_id, or the legacy database id returned by search_traffic_previews. Body metadata distinguishes text previews, retained inline binary/file bytes, missing/unavailable bytes, and uncertain legacy projections. Use read_captured_body for bounded exact storage bytes. upstreamError provides a version-checked, content-free origin failure explanation. Read its stage and causeCode; a downstream H2 failure does not identify the upstream protocol.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1077,6 +1184,46 @@
         },
         "required": [
           "trace_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_captured_body",
+      "description": "Reads a bounded page of exact retained HTTP body bytes as Base64, including inline binary BLOBs and files. Use the transaction_id from get_captured_request. Metadata states whether storage was already decoded; these bytes are not guaranteed to be the original wire representation. Repeat using nextOffset until eof. Does not replay requests or create files.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "transaction_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Exact transaction_id from get_captured_request; keep identifiers as strings."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "request",
+              "response"
+            ]
+          },
+          "offset": {
+            "description": "Byte offset; defaults to zero.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 67108864
+          },
+          "limit": {
+            "description": "Maximum returned bytes; defaults to 65536, maximum 262144.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 262144
+          }
+        },
+        "required": [
+          "transaction_id",
+          "direction"
         ],
         "additionalProperties": false
       }
@@ -1351,7 +1498,7 @@
     },
     {
       "name": "fetch_binary_payload",
-      "description": "Deep-dives into a specific HTTP payload by fetching its full request/response bodies.",
+      "description": "Reads an existing body file referenced by a capture. For inline binary BLOBs or bounded pages, use read_captured_body with transaction_id instead. Stored bytes may already be decoded.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

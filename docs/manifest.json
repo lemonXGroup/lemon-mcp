@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
-  "checkedAt": "2026-11-14",
+  "checkedAt": "2026-12-12",
   "package": {
     "name": "lemonmcp",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "sourceBaseline": {
     "kind": "local-source-with-doc-working-tree-changes",
@@ -48,9 +48,8 @@
   "publicRepository": "https://github.com/lemonXGroup/lemon-mcp",
   "branch": "main",
   "publication": "versioned-repository-content; verify-origin-main-for-online-availability",
-  "toolCount": 70,
+  "toolCount": 77,
   "resourceCount": 2,
-  "internalToolCount": 72,
   "manualChapters": 16,
   "languages": [
     "zh-CN",
@@ -1702,7 +1701,11 @@
     "kind": "independent-git-checkout",
     "origin": "git@github.com:lemonXGroup/lemon-mcp.git",
     "branch": "main",
-    "parentTracking": "ignored"
+    "parentTracking": "ignored",
+    "canonicalSource": ".",
+    "versionSource": "package.json",
+    "releaseEntry": "scripts/release.mjs",
+    "sourceSync": false
   },
   "skill": {
     "name": "lemon",
@@ -1738,5 +1741,16 @@
     "mitmReviewedAt": "2026-11-14",
     "mitmReviewScope": "Stage-aware weak evidence, expiry/deletion diagnostics, persisted defaults and ordinary network-error exclusions; no new remote SQL configuration API. HTTP 400 after successful TLS must be diagnosed at the HTTP forwarding layer, including duplicate Host / :authority."
   },
-  "reviewScope": "2026-11-14 incremental request-target action/forwarding/recording implementation, documentation, MCP/Skill and focused Stack traffic acceptance. Original baseline, 2026-11-10 matching and 2026-11-12 phone Mock-file reviews remain scoped in their entries. No full UI/all-tool acceptance or online publication is implied."
+  "reviewScope": "2026-12-12 current distribution metadata: standalone public source, package version and generated tool counts. Dated historical audit scope retained: 2026-11-14 incremental request-target action/forwarding/recording implementation, documentation, MCP/Skill and focused Stack traffic acceptance. Original baseline, 2026-11-10 matching and 2026-11-12 phone Mock-file reviews remain scoped in their entries. No full UI/all-tool acceptance or online publication is implied.",
+  "historicalAuditCheckedAt": "2026-11-14",
+  "canonicalSource": ".",
+  "distributionNote": {
+    "checkedAt": "2026-12-12",
+    "canonicalSource": ".",
+    "releaseEntry": "scripts/release.mjs",
+    "updateEntry": "scripts/update.mjs",
+    "sourceSync": false,
+    "note": "The standalone public repository owns the program, package version, tests, documentation and release workflow. This update reviews current distribution metadata and tool registration only; it does not rerun the dated App audits or extend physical-device acceptance.",
+    "historicalEvidence": "sourceBaseline, manualOrigins, reviewedSourceFiles, documentFiles and validation preserve their recorded historical provenance, hashes and validation scope. Their dates do not describe a fresh 2026-12-12 audit."
+  }
 }

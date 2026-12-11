@@ -1,6 +1,6 @@
 {
   "name": "lemonmcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A local MCP server that connects AI clients to Lemon for iOS through WebControl.",
   "main": "build/index.js",
   "scripts": {
@@ -8,7 +8,11 @@
     "start": "node build/index.js",
     "test": "npm run build && node --test test/*.test.cjs && node scripts/generate-tool-reference.cjs --check",
     "docs:generate": "npm run build && node scripts/generate-tool-reference.cjs",
-    "docs:check": "npm run build && node scripts/generate-tool-reference.cjs --check"
+    "docs:check": "npm run build && node scripts/generate-tool-reference.cjs --check",
+    "update": "node scripts/update.mjs",
+    "update:check": "node scripts/update.mjs --check",
+    "release": "node scripts/release.mjs",
+    "release:publish": "node scripts/release.mjs --publish"
   },
   "engines": {
     "node": ">=20"

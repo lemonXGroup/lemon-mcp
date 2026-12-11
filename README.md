@@ -29,12 +29,13 @@ Follow these requirements exactly:
 1. Check git and Node.js first. Node.js must be version 20 or newer. If it is
    not, tell me which version is needed; do not use sudo or modify the system
    Node.js installation.
-2. Clone the repository if ~/lemon-mcp does not exist. If it already exists,
-   check for uncommitted changes. Never overwrite, reset, or force-update a
-   dirty worktree; report it and wait. Only use git pull --ff-only on a clean
-   worktree.
-3. Run npm ci and npm run build in the project directory. Then run npm test and
-   report the result.
+2. Clone the repository if ~/lemon-mcp does not exist. For an existing install,
+   use node scripts/update.mjs when that file is available. For older installs
+   without the script, check for uncommitted changes and use git pull --ff-only
+   only on a clean worktree. Never overwrite, reset, or force-update local work.
+3. For a fresh clone or the older-install fallback, run npm ci and npm test in
+   the project directory; npm test also builds the server. The dedicated update
+   script already installs dependencies and runs these checks. Report the result.
 4. Identify the MCP client I use and its configuration file. Only edit the
    clearly matching MCP configuration, make a local backup first, and preserve
    every other configured server.
@@ -59,6 +60,51 @@ files, let it run the install and build commands, then copy the generated JSON
 snippet into the client configuration manually. This flow does not require
 GitHub Actions, Docker, or a global npm installation.
 
+## Version checks and local updates
+
+The running server reads its version from `package.json` at startup. Use
+`get_mcp_info` to inspect that process version and `check_mcp_update` to compare
+it with the official static [version.json](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/version.json).
+These tools do not require a connected iPhone. The version file is published
+alongside the source; no GitHub Release or npm publication is required.
+
+After MCP initialization, the server checks for updates in the background with
+a short timeout and caches successful checks for about 24 hours. A failed check
+does not prevent device operations and does not mean the installation is current.
+Use `check_mcp_update({force:true})` to request a fresh check. Set
+`LEMON_MCP_UPDATE_CHECK=0` in the MCP process environment to disable automatic
+checks; manual checks remain available.
+
+In a standalone clone of the official repository, run:
+
+```bash
+npm run update:check
+npm run update
+```
+
+The first command checks the official Git remote without installing an update.
+The second requires a clean `main` worktree, fetches the official branch,
+accepts only a fast-forward, installs locked dependencies, and runs `npm test`
+(including the build and tool-reference check). It does not change MCP client
+configuration or restart a running server. After success, reload the MCP server
+in your client and use `get_mcp_info` to confirm the new process version. A
+process that was already running keeps its original version until restarted.
+If dependency installation or tests fail, the checkout may already be updated;
+resolve the reported error and rerun the updater successfully before restarting.
+The script preserves local changes by refusing dirty or diverged installations.
+
+Older installations do not yet contain the updater. Bootstrap it once from a
+clean official clone, then use the dedicated script for later updates:
+
+```bash
+git pull --ff-only
+npm ci
+npm test
+```
+
+A newer MCP version is an update notice, not proof of iPhone compatibility.
+Continue checking the device capability endpoints for the operation being used.
+
 ## User manual and AI usage
 
 Start with the [complete bilingual manual collection](docs/README.md), then the
@@ -69,7 +115,7 @@ Rewrite CRUD/action details, and a source-checked script API.
 For online AI reading, provide
 [llms.txt](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/llms.txt).
 The current server does not automatically load these documents into a client.
-The public copy still has capability gaps documented in the compatibility reference.
+Check the compatibility reference for device requirements and the scope of each tool.
 
 ## Use a Skill without installing MCP
 
@@ -111,9 +157,9 @@ New public Skill URLs work after these files are pushed to main.
 
 ## What it provides
 
-The server currently registers 70 tools and 2 resources. Tool schemas exposed
-to the MCP client are the runtime source of truth; the following list is a
-capability map for humans and AI agents.
+The [generated tool inventory](docs/reference/tools.md) lists the current tools
+and resources. Tool schemas exposed to the MCP client are the runtime source
+of truth; the following list is a capability map for humans and AI agents.
 
 ### Device and embedded web page
 
@@ -352,10 +398,36 @@ traffic search, and Rewrite package validation. Real-device E2E fixtures are
 kept in the main Lemon repository because they require a controlled iOS
 device, a private test backend, and repository-specific cleanup tooling.
 
+## Maintainer publishing
+
+Prepare a candidate from this repository's root:
+
+```bash
+node scripts/release.mjs --version 1.1.0 --message "Describe the user-visible changes"
+```
+
+The script updates this checkout's `package.json`, lockfile and static
+`version.json`, regenerates tool documentation, installs dependencies and runs
+tests. Review the resulting public changes, then publish the candidate:
+
+```bash
+node scripts/release.mjs --publish
+```
+
+Publishing commits and pushes this repository's reviewed changes to its official
+`origin/main`, then verifies the remote commit and static version file. A changed
+publication requires a version greater than the remote version. The default
+command prepares and validates without committing or pushing. All release files
+and commands live in this standalone repository; a parent Lemon checkout is not
+required. In the Lemon workspace, `update_pub_lemon_mcp.sh` is a convenience
+launcher for this same script.
+
 ## Relationship to the Lemon repository
 
 This is the independent [lemonXGroup/lemon-mcp](https://github.com/lemonXGroup/lemon-mcp) repository. It has its own Git history and origin, including when checked out inside the Lemon workspace at public_projects/lemonMCP. Commit and push changes from this repository's root.
 
-The iOS WebControl contract remains owned by the Lemon app. When that contract changes, update MCP tool schemas and documentation together, run this project's unit tests, and perform the relevant real-device compatibility checks in the main Lemon repository. The internal implementation and this public project have separate histories; source synchronization requires a reviewed change here.
+This repository is the source of the LemonMCP program, package version, update scripts, tests, and user documentation. Maintain those files here. Publishing uses this checkout directly and does not copy source from another directory.
+
+The iOS WebControl contract remains owned by the Lemon app. When that contract changes, update MCP tool schemas and documentation here, run this project's unit tests, and perform the relevant real-device compatibility checks in the main Lemon repository.
 
 

@@ -15,8 +15,9 @@ import {
   rewriteScriptModuleSchema,
   rewriteScriptPermissionsSchema,
 } from "./rewriteScripts";
-import { normalizeCapturedRequest } from "./capturedRequest";
+import { maximumCapturedBodyChunkBytes, normalizeCapturedRequest, readCapturedBody } from "./capturedRequest";
 import { exactHostForKeyword, filterTrafficItems } from "./trafficSearch";
+import { registerVersionTools } from "./version";
 import { hasHostWildcardConditions, supportsHostWildcards } from "./rewriteMatching";
 
 const scheduledScriptPackageSchema = z.object({
@@ -72,7 +73,39 @@ function buildScheduledScriptPayload(input: {
 }
 
 export function registerTools(server: McpServer) {
+  registerVersionTools(server);
   registerDeviceFileTools(server, lemonApi);
+
+  server.registerTool("get_tunnel_memory_diagnostics", {
+    description: "Reads PacketTunnel physical footprint and sampled component memory diagnostics, including body admission, SQLite caches, JavaScript heaps, active flows, and idle prewarmed sockets. Byte values describe different scopes and may overlap; they must not be summed. Check availability, session, sample ages, and per-component availability before comparing values. This does not report the host app RSS or change capture settings.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  }, async () => {
+    try {
+      const environment = await lemonApi.get<Record<string, unknown> | null>('/api/env');
+      const diagnostics = environment?.tunnelMemoryDiagnostics;
+      if (!diagnostics || typeof diagnostics !== 'object' || Array.isArray(diagnostics)) {
+        throw new Error("tunnel_memory_diagnostics_unsupported: update the iOS app; host app memory is not a tunnel measurement");
+      }
+      return { content: [{ type: "text", text: JSON.stringify(diagnostics, null, 2) }] };
+    } catch (error) {
+      return { content: [{ type: "text", text: apiErrorMessage(error) }], isError: true };
+    }
+  });
+  server.registerTool("list_websocket_records", {
+    description: "Pages captured WebSocket messages or raw frames using bounded previews. Capture state and gap records distinguish incomplete capture from missing traffic.",
+    inputSchema: { trace_id: z.string().regex(/^[0-9]+$/), before: z.string().regex(/^[0-9]+$/).optional(), kind: z.enum(["message", "frame"]).default("message"), q: z.string().max(4096).default(""), limit: z.number().int().min(1).max(200).default(100) },
+  }, async (input) => {
+    try { return { content: [{ type: "text", text: JSON.stringify(await lemonApi.get('/api/websocket/records', input), null, 2) }] }; }
+    catch (error) { return { content: [{ type: "text", text: apiErrorMessage(error) }], isError: true }; }
+  });
+  server.registerTool("get_websocket_record", {
+    description: "Reads one WebSocket record's saved original and forwarded payloads (base64). Check capture_state and capture_reason before interpreting saved content as complete.",
+    inputSchema: { trace_id: z.string().regex(/^[0-9]+$/), id: z.string().regex(/^[0-9]+$/) },
+  }, async (input) => {
+    try { return { content: [{ type: "text", text: JSON.stringify(await lemonApi.get('/api/websocket/detail', input), null, 2) }] }; }
+    catch (error) { return { content: [{ type: "text", text: apiErrorMessage(error) }], isError: true }; }
+  });
+
   const remoteDescriptor = z.object({
     url: z.string().url().describe("Public HTTPS source URL. The iPhone downloads and preflights it."),
     format: z.enum(["javascript", "esm_package"]).default("javascript"),
@@ -84,7 +117,7 @@ export function registerTools(server: McpServer) {
   });
   server.registerTool("prepare_remote_rewrite_script", {
     description: "Downloads and preflights native Lemon ESM on the iPhone without persisting a script. Returns a caller-bound token valid for 10 minutes. Use it in a parent rule's remote_scripts or explicitly create a standalone resource.",
-    inputSchema: { descriptor: remoteDescriptor, required_handlers: z.array(z.enum(["onRequest", "onResponse"])).default([]) },
+    inputSchema: { descriptor: remoteDescriptor, required_handlers: z.array(z.enum(["onRequest", "onResponse", "onWebSocketMessage"])).default([]) },
   }, async (input) => {
     try { return { content: [{ type: "text", text: JSON.stringify(assertApiSuccess(await lemonApi.post('/api/rewrite/scripts/remote/prepare', input)), null, 2) }] }; }
     catch (error) { return { content: [{ type: "text", text: apiErrorMessage(error) }], isError: true }; }
@@ -538,7 +571,7 @@ export function registerTools(server: McpServer) {
 
   // 6. get_captured_request
   server.registerTool("get_captured_request", {
-    description: "Reads one complete captured request/response by transaction_id, trace_id, or the legacy database id returned by search_traffic_previews. Body metadata distinguishes missing, empty, text, and binary-file payloads.",
+    description: "Reads one captured request/response with metadata and bounded text previews by transaction_id, trace_id, or the legacy database id returned by search_traffic_previews. Body metadata distinguishes text previews, retained inline binary/file bytes, missing/unavailable bytes, and uncertain legacy projections. Use read_captured_body for bounded exact storage bytes. upstreamError provides a version-checked, content-free origin failure explanation. Read its stage and causeCode; a downstream H2 failure does not identify the upstream protocol.",
     inputSchema: {
       trace_id: z.string().trim().min(1).max(256).describe("Stable request identifier returned as trace_id by search_traffic_previews."),
     }
@@ -553,6 +586,22 @@ export function registerTools(server: McpServer) {
         content: [{ type: "text", text: `Failed to fetch captured request: ${apiErrorMessage(error)}` }],
         isError: true
       };
+    }
+  });
+
+  server.registerTool("read_captured_body", {
+    description: "Reads a bounded page of exact retained HTTP body bytes as Base64, including inline binary BLOBs and files. Use the transaction_id from get_captured_request. Metadata states whether storage was already decoded; these bytes are not guaranteed to be the original wire representation. Repeat using nextOffset until eof. Does not replay requests or create files.",
+    inputSchema: {
+      transaction_id: z.string().trim().min(1).max(256).describe("Exact transaction_id from get_captured_request; keep identifiers as strings."),
+      direction: z.enum(["request", "response"]),
+      offset: z.number().int().min(0).max(64 * 1024 * 1024).optional().describe("Byte offset; defaults to zero."),
+      limit: z.number().int().min(1).max(maximumCapturedBodyChunkBytes).optional().describe("Maximum returned bytes; defaults to 65536, maximum 262144."),
+    },
+  }, async (input) => {
+    try {
+      return { content: [{ type: "text", text: JSON.stringify(await readCapturedBody(lemonApi, input), null, 2) }] };
+    } catch (error: unknown) {
+      return { content: [{ type: "text", text: "Failed to read captured body: " + apiErrorMessage(error) }], isError: true };
     }
   });
 
@@ -699,7 +748,7 @@ export function registerTools(server: McpServer) {
 
   // 7. fetch_binary_payload
   server.registerTool("fetch_binary_payload", {
-    description: "Deep-dives into a specific HTTP payload by fetching its full request/response bodies.",
+    description: "Reads an existing body file referenced by a capture. For inline binary BLOBs or bounded pages, use read_captured_body with transaction_id instead. Stored bytes may already be decoded.",
     inputSchema: {
       path: z.string().describe("The physical `.bin` path (e.g. `1234_req.bin`) discovered from previews.")
     }
@@ -1054,6 +1103,12 @@ export function registerTools(server: McpServer) {
         if (!supportsRequestTarget(capabilities)) throw new Error("The device needs an update for URL/Query/HTTP redirect actions.");
       }
 
+      const multipart = Array.isArray(groups) && groups.some((group: any) => group.actions?.some((action: any) =>
+        action.action === "body_replace" && JSON.parse(action.config || "{}").mode === "multipart"));
+      if (multipart) {
+        const capabilities = await lemonApi.get<any>("/api/rewrite/capabilities");
+        if (capabilities?.multipart_request_body?.supported !== true) throw new Error("The device needs an update for multipart request rewrites.");
+      }
       const disablingExistingPolicy = rule.id !== undefined && rule.enabled === false;
       if (!disablingExistingPolicy && hasHostWildcardConditions(groups)) {
         let capabilities: unknown;
@@ -1155,8 +1210,6 @@ Query policies: auto uses explicit target query; otherwise preserves original on
 - "js": Invokes an ESM script package by id. Its config is a JSON string such as {"script_id":7,"phase":"body"}.
 
 Multipart request fields use config JSON strings with mode="multipart", scope="request", and portable schema_version=4. Example config: {"mode":"multipart","operation":"set","field":"role","occurrence":{"kind":"all"},"find":"","replace":"admin","regex":false}. Operations are set, replace, delete, append. Replace requires nonempty find and supports regex captures; delete requires empty find/replace and regex=false. Append omits occurrence. Other operations require occurrence {"kind":"all"} or {"kind":"index","index":0} (zero-based, 0..1023). Exact field names include whitespace, exclude _charset_, and cannot contain CR/LF/NUL. Files are preserved; multipart response/compressed/large streaming edits are unsupported. GET /api/rewrite/capabilities reports device support; 404 or a missing capability requires upgrading. When request-target actions are absent, rules with host wildcards export schema 5; remaining rules without multipart continue to export schema 2/3. Normal text/regex remains suitable for application/x-www-form-urlencoded; never use raw text replacement for a multipart upload.
-
-upsert_rewrite_rule checks GET /api/rewrite/capabilities before saving host wildcards, including inactive conditions. Missing support is an error; an existing policy can still be disabled with id and enabled=false. This gate does not add a portable schema_version to local rule metadata. Ordinary shares keep versions 2/3/4; host wildcard shares use 5 and their backups use 6.
 
 ## 3. ESM Script Package
 

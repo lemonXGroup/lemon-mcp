@@ -55,8 +55,12 @@ For target changes, read request-target.md: redirect is actual HTTP 3xx (default
 - [Remote Control / 远程控制](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/docs/manual/remote-control.en-US.md) ([中文](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/docs/manual/remote-control.zh-CN.md))
 - [AI helper / AI 助手](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/docs/manual/ai-helper.en-US.md) ([中文](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/docs/manual/ai-helper.zh-CN.md))
 
+## Distribution and publishing
+
+As of 2026-12-12, LemonMCP 1.1.0 is maintained and published directly from this independent repository. Its package.json is the version source; node scripts/release.mjs prepares version.json, documentation and checks in this checkout, and --publish commits and pushes the reviewed candidate. Publishing does not copy source from a sibling project. User installations check versions with get_mcp_info/check_mcp_update and update with npm run update. Historical App/source audits and device evidence retain the dates and limits in docs/verification.md and docs/manifest.json.
+
 ## Operating principles
 
-Check the actual installed tools; the current public source registers 70 tools and 2 resources. The iPhone and local MCP host must be reachable on the LAN, Remote Controller must be Listening, and authenticated calls require the current phone token. Receive the token only through local configuration or a supported local secure input flow; do not ask for it in chat. The MCP snapshot has no token dialog; the optional Skill helper supports hidden input in a user-operated interactive terminal. Verify authenticated device state, not only a public status probe.
+Check the actual installed tools; the current public source registers 77 tools and 2 resources. The iPhone and local MCP host must be reachable on the LAN, Remote Controller must be Listening, and authenticated calls require the current phone token. Receive the token only through local configuration or a supported local secure input flow; do not ask for it in chat. The MCP snapshot has no token dialog; the optional Skill helper supports hidden input in a user-operated interactive terminal. Verify authenticated device state, not only a public status probe.
 
 Use authorized actions and verify persistence, runtime application, and new request evidence separately. Do not invent App-equivalent tools. Read the relevant rule/script contract before generating code. If online access is unavailable, read these same files in the local installation. Public URLs become available after this content is published to main.

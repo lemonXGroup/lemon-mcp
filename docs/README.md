@@ -8,7 +8,7 @@ This collection ships in the independent public repository: 16 chapters in Chine
 
 1. [首次连接与操作指南（中文）](AI_GUIDE.zh-CN.md) / [AI guide](AI_GUIDE.md)
 2. [能力兼容性与尚未接入的功能](reference/compatibility.md)
-3. [当前全部 70 个工具](reference/tools.md) / [完整输入 JSON schema](reference/tools.schema.json)
+3. [当前全部 77 个工具](reference/tools.md) / [完整输入 JSON schema](reference/tools.schema.json)
 4. [手机文件与模拟文件工作流](reference/device-files.md)
 5. [规则 CRUD、Query / Host 通配匹配、JSON Path、multipart 与动作参数](reference/rewrite-rules.md)
 6. [修改 URL、Query 与 HTTP 重定向](reference/request-target.md)
@@ -58,6 +58,8 @@ Install the whole skills/lemon folder in a compatible client, or read the public
 
 ## 版本、来源与验证 / Version and evidence
 
-Rewrite 匹配、能力检查与工具参考于 2026-11-10 按 Query / Host 通配提交同步；其余内容保留 2026-11-07 的核对范围。2026-11-12 新增手机文件枚举、路径选择与新建模拟文件；2026-11-14 同步 URL/Query/HTTP 重定向的统一标识、默认值、设备能力与分享/备份版本，并完成定向 Stack 流量验收；公开版当前 70 tools / 2 resources，内部 MCP 72 tools。精确工具输入来自公开代码生成的 schema，可用 `npm run docs:generate` 重建，`npm run docs:check` 校验。脚本 API、默认模板、HTTP/WS 返回值和 Rewrite 参数按所列 App/core 源码核对。其他用户操作章节整理自现有双语用户手册；本次未逐页执行真机 UI 验收。
+2026-12-12 分发说明：LemonMCP 1.1.0 以本独立公开仓库为唯一程序、版本、测试与发布来源，发布直接读取当前 checkout，不从其他目录同步源码。当前公开代码注册 77 tools / 2 resources；精确输入来自公开代码生成的 schema，可用 `npm run docs:generate` 重建，`npm run docs:check` 校验。维护者入口为 `node scripts/release.mjs`，用户更新入口为 `npm run update`。
+
+以下为历史核对范围：2026-11-10 核对 Query / Host 通配匹配与能力检查；其他章节保留 2026-11-07 的核对范围。2026-11-12 增加手机文件枚举、路径选择与新建模拟文件；2026-11-14 核对 URL/Query/HTTP 重定向的统一标识、默认值、设备能力及分享/备份版本，并记录定向 Stack 流量验收。脚本 API、默认模板、HTTP/WS 返回值和 Rewrite 参数保留所列 App/core 源码的历史核对证据；其他操作章节整理自既有双语手册。此次分发元数据更新不重新核验这些历史源码哈希，也不扩大真机 UI 或全功能验收范围。
 
 源码事实、当前工具是否接入、设备版本/权限及本次是否运行验证是不同问题。先读兼容性；不要把 App 能力当作已经暴露的 MCP 工具，也不要把示例语法通过当作运行验收。验证深度与已纠正差异见 [来源与验证范围](verification.md)，完整来源清单见 [文档 manifest](manifest.json)。

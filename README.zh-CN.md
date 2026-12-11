@@ -26,11 +26,11 @@ iPhone 上的 WebControl 服务发送经过认证的 HTTP 请求。
 请严格执行以下要求：
 1. 先检查 git 和 Node.js 版本。Node.js 必须是 20 或更高版本；如果不满足，
    先告诉我需要安装或切换的版本，不要使用 sudo，不要修改系统 Node.js。
-2. 如果 ~/lemon-mcp 不存在，克隆项目；如果已经存在，先检查工作区是否有
-   未提交修改。工作区有修改时不要覆盖或强制 reset，先报告并等待处理；干净
-   时使用 git pull --ff-only 更新。
-3. 在项目目录执行 npm ci 和 npm run build。安装完成后执行 npm test，并报告
-   测试结果。
+2. 如果 ~/lemon-mcp 不存在，克隆项目。已有安装优先使用 node scripts/update.mjs；
+   旧安装还没有该脚本时，先检查工作区，只在没有未提交修改时执行
+   git pull --ff-only。不要覆盖、reset 或强制更新本地修改。
+3. 新克隆或旧安装的回退路径，在项目目录执行 npm ci 和 npm test；npm test
+   包含构建。专用更新脚本已经执行依赖安装和这些检查，无需重复。报告结果。
 4. 找出我正在使用的 MCP 客户端及其配置文件。只修改明确属于该 MCP 客户端
    的配置，修改前保留一个本地备份，不要覆盖其他服务器配置。
 5. 添加名为 LemonMCP 的 stdio server，使用构建产物的绝对路径：
@@ -51,6 +51,46 @@ AI 不能替代本机授权。若当前客户端不能修改本机文件，请�
 命令后输出配置片段，再手动粘贴到对应的 MCP 配置文件。整个安装过程不需要
 GitHub Actions、Docker 或全局 npm 安装。
 
+## 版本检查与本地更新
+
+运行中的服务在启动时从 `package.json` 读取版本。`get_mcp_info` 用于查看
+该进程的版本，`check_mcp_update` 用于与官方静态
+[version.json](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/version.json)
+比较。这两个工具无需连接 iPhone。版本文件随公开源码一起发布，不需要
+GitHub Release 或 npm 发布。
+
+MCP 初始化后会在后台检查更新，使用短超时，成功结果缓存约 24 小时。检查失败
+不影响设备操作，也不能据此判断本地已是最新版。需要立即重查时调用
+`check_mcp_update({force:true})`。在 MCP 进程环境中设置
+`LEMON_MCP_UPDATE_CHECK=0` 可关闭自动检查，手动检查仍然可用。
+
+在官方仓库的独立克隆目录中执行：
+
+```bash
+npm run update:check
+npm run update
+```
+
+第一个命令检查官方 Git 远端，不安装更新。第二个命令要求 `main` 工作区干净，
+拉取官方分支，只接受快进更新，再安装锁定依赖并执行 `npm test`（包含构建和
+工具文档校验）。脚本不会修改 MCP 客户端配置或重启服务。成功后，在客户端
+刷新对应 MCP 服务，再用 `get_mcp_info` 确认新进程版本；已有进程重启前仍然
+报告原启动版本。依赖安装或测试失败时，源码可能已更新；先解决报错并重新
+运行脚本通过检查，再重启服务。工作区有修改或历史已分叉时，脚本拒绝更新，
+保留本地工作。
+
+旧安装还没有更新脚本时，在干净的官方克隆目录执行一次以下命令，后续即可
+使用专用更新脚本：
+
+```bash
+git pull --ff-only
+npm ci
+npm test
+```
+
+发现 MCP 新版只表示有可用更新。执行具体设备操作时，仍应读取手机的能力
+接口，判断需要更新电脑上的 MCP 服务还是 iPhone 上的 Lemon。
+
 ## 用户手册与 AI 使用
 
 安装后先读 [完整双语手册合集](docs/README.md)、[AI 首次连接指南](docs/AI_GUIDE.zh-CN.md)
@@ -58,8 +98,8 @@ GitHub Actions、Docker 或全局 npm 安装。
 全部工具输入 schema、重写 CRUD/动作参数，以及按当前源码核对的脚本 API。
 
 可将 [公开 AI 入口 llms.txt](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/llms.txt)
-交给 AI 在线读取。当前服务不会自动把这些文件载入客户端；公开副本的待同步能力
-已在兼容性文档中明确列出。
+交给 AI 在线读取。当前服务不会自动把这些文件载入客户端；各工具的设备要求与
+能力范围见兼容性文档。
 
 ## 不安装 MCP，也可以使用 Skill
 
@@ -93,7 +133,7 @@ references/、scripts/、agents/ 的相对位置。Skill 不需要 npm 构建；
 
 ## 能力概览
 
-当前服务注册 70 个工具和 2 个资源。MCP 客户端实际获得的工具 schema
+当前工具和资源见[自动生成的工具清单](docs/reference/tools.md)。MCP 客户端实际获得的工具 schema
 是运行时的最终事实来源，下面的内容用于帮助人类用户和 AI Agent 快速理解
 能力范围。
 
@@ -324,8 +364,31 @@ Rewrite 规则、Replay、日志或 Markdown 示例。
 真实设备 E2E fixture 保留在 Lemon 主仓库中，因为它依赖受控 iOS 设备、私有
 测试后端以及主仓库专用的清理工具。
 
+## 维护者发布
+
+在本仓库根目录准备候选：
+
+```bash
+node scripts/release.mjs --version 1.1.0 --message "本次面向用户的更新说明"
+```
+
+脚本更新本仓库的 `package.json`、锁文件和静态 `version.json`，生成工具文档，
+安装依赖并执行测试。审阅公开项目中的变更后发布：
+
+```bash
+node scripts/release.mjs --publish
+```
+
+发布会将本仓库已审阅的变更提交、推送到官方 `origin/main`，随后核验远端提交
+和静态版本文件。有内容变更时，版本号必须高于远端版本。默认命令只准备和
+验证候选，不提交或推送。全部发布文件和命令都位于本独立仓库，无需父级
+Lemon 工程。在 Lemon 工作区中，`update_pub_lemon_mcp.sh` 仅是同一脚本的
+便捷入口。
+
 ## 与 Lemon 主仓库的关系
 
 本项目已独立为 [lemonXGroup/lemon-mcp](https://github.com/lemonXGroup/lemon-mcp)，使用自己的 Git 历史和 origin。即使本机目录位于 Lemon 工作区的 public_projects/lemonMCP 下，也应在本项目根目录单独提交和推送；主仓库已忽略该目录。
 
-iOS WebControl 协议仍由 Lemon App 维护。协议变化时，应同步更新 MCP 工具 schema 与文档，运行本项目单元测试，并在主仓库完成对应的真机兼容性检查。内部实现与公开项目分别维护 Git 历史，源码同步需要在本项目中审阅后提交。
+本仓库是 LemonMCP 程序、包版本、更新脚本、测试和用户文档的维护源。这些内容直接在本仓库修改；发布读取本仓库的当前代码，不从其他目录复制源码。
+
+iOS WebControl 协议仍由 Lemon App 维护。协议变化时，在本项目更新 MCP 工具 schema 与文档，运行本项目单元测试，并在主仓库完成对应的真机兼容性检查。

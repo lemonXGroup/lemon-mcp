@@ -6,6 +6,8 @@ Discover the actual tools and resources exposed by the installed server, then re
 
 Without MCP: use the [Lemon Skill](../skills/lemon/SKILL.md) and its direct HTTP helper. It supports hidden token input in a user-operated local terminal; it does not add a dialog or inject credentials into an existing MCP session.
 
+For program development or publishing, use this standalone repository and its [maintainer publishing workflow](../README.md#maintainer-publishing). The release script uses the code in this checkout.
+
 ## Connect for the first time
 
 1. The computer running the MCP process and the iPhone need a reachable local network, usually the same Wi-Fi. Guest networks and access point isolation can prevent communication. A cloud AI client needs a local MCP process with access to that network.
@@ -16,6 +18,22 @@ Without MCP: use the [Lemon Skill](../skills/lemon/SKILL.md) and its direct HTTP
 6. Inspect `get_lemon_target_ip`. Bonjour uses `_lemon._tcp` and can replace a fallback address. When discovery is unavailable, use the address displayed on the phone with `LEMON_TARGET_HOST` / `LEMON_TARGET_PORT` or `set_lemon_target_ip`. Confirm the selected phone when more than one device is present. `stack.local:9999` is only a fallback.
 7. Read `lemonmcp://env/hardware_status` and inspect its contents. It must contain device state, not an Error message. This calls an authenticated device endpoint; a successful MCP resource response alone is insufficient.
 8. Report the device, target address, authentication result, VPN, MITM, and certificate state without repeating the token.
+
+## Check the MCP version when needed
+
+During first setup or when diagnosing a version or missing-tool issue, use
+`get_mcp_info` and `check_mcp_update` if the installed server exposes them.
+These are checks of the local MCP process and the official static version file;
+they do not establish a device connection or authenticate the iPhone. Use
+`force:true` only when a fresh remote check is needed, rather than checking
+before every device action. Report a failed remote check as unknown, not current.
+
+If an update is available, give the [local update steps](../README.md#version-checks-and-local-updates).
+Running the updater is a separate action from checking for updates. After a
+successful update, reload that MCP server in the client and verify its process
+version again. Older installations may lack both tools and the update script;
+use the documented clean-worktree bootstrap. Device capability checks remain
+the authority for whether a particular phone operation is supported.
 
 ## Diagnose a failed connection
 
@@ -62,6 +80,7 @@ and follow its AI guide and compatibility references.
 Guide me to confirm that the MCP host computer can reach my iPhone and that Remote Controller is enabled and Listening.
 I will enter the token locally through a secure input flow or MCP configuration, not in chat. Do not read back or expose credentials.
 Use the tools actually available. If this version has no secure input flow, explain the local configuration step instead of claiming to open a dialog.
+If version diagnostic tools are available, check the running MCP version and update status once; a failed version check must not block connection checks.
 Inspect the current target and hardware_status, verify the device and authentication, and report VPN, MITM, and certificate state.
 Only check the connection at this stage. For later capture, inspection, rule, or script requests, read the relevant documentation, perform the authorized operation, and verify the result.
 ~~~
