@@ -2,7 +2,7 @@
 
 [Manual](../README.md) · [AI guide](../AI_GUIDE.md) · [Full input schemas](tools.schema.json) · [Compatibility](compatibility.md)
 
-Generated from the current public tool registration and Zod schemas on 2026-11-12. This snapshot registers **70 tools** and **2 resources**. These are the public interfaces; check device capabilities and compatibility before generating newer rules.
+Generated from the current public tool registration and Zod schemas on 2026-11-12. This snapshot registers **71 tools** and **2 resources**. These are the public interfaces; check device capabilities and compatibility before generating newer rules.
 
 | Tool | Input fields | Description |
 | --- | --- | --- |
@@ -16,7 +16,8 @@ Generated from the current public tool registration and Zod schemas on 2026-11-1
 | `refresh_remote_rewrite_script` | id | Manually checks a normal remote script on the iPhone, bypassing its schedule. Conditional GET, integrity checks, preflight, atomic publish and runtime apply are shared with native UI. DRM content continues to use the existing licensed refresh channel. |
 | `copy_remote_rewrite_script` | id, name | Copies an installed normal script snapshot to a new independent local script. No source URL or automatic subscription is copied. |
 | `toggle_vpn` | action | Starts or stops the Lemon iOS VPN. Wait for success or error response. |
-| `open_web_page` | url | Opens an HTTP or HTTPS URL inside the Lemon iOS app's embedded WKWebView. |
+| `open_web_page` | url, observe_readiness? | Opens an HTTP or HTTPS URL inside the Lemon iOS app's embedded WKWebView. |
+| `get_web_page_status` | navigation_id | Reads the content-free navigation and page-ready receipt for one Lemon embedded browser command. |
 | `close_web_page` |  | Closes the Lemon iOS embedded WKWebView. |
 | `refresh_web_page` |  | Reloads the current page in the Lemon iOS embedded WKWebView. |
 | `go_back_web_page` |  | Navigates back in the Lemon iOS embedded WKWebView history. |

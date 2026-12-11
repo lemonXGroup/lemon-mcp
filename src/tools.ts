@@ -162,17 +162,34 @@ export function registerTools(server: McpServer) {
             return false;
           }
         }, "URL must be a valid HTTP or HTTPS address without embedded credentials")
-        .describe("HTTP or HTTPS URL to open inside Lemon")
+        .describe("HTTP or HTTPS URL to open inside Lemon"),
+      observe_readiness: z.boolean().optional()
+        .describe("Observe the fixed __LEMON_E2E_READY__ boolean and bounded resource/script error counts")
     }
-  }, async ({ url }) => {
+  }, async ({ url, observe_readiness }) => {
     try {
-      const result = await lemonApi.post<any>("/api/webview/open", { url });
+      const result = assertApiSuccess(await lemonApi.post<any>("/api/webview/open", { url, ...(observe_readiness !== undefined ? { observe_readiness } : {}) }));
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
       };
     } catch (error: any) {
       return {
         content: [{ type: "text", text: `Failed to open web page: ${apiErrorMessage(error)}` }],
+        isError: true
+      };
+    }
+  });
+
+  server.registerTool("get_web_page_status", {
+    description: "Reads the content-free navigation and page-ready receipt for one Lemon embedded browser command.",
+    inputSchema: { navigation_id: z.string().uuid().describe("navigation_id returned by open_web_page") }
+  }, async ({ navigation_id }) => {
+    try {
+      const result = assertApiSuccess(await lemonApi.get("/api/webview/status", { navigation_id }));
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Failed to read web page status: ${apiErrorMessage(error)}` }],
         isError: true
       };
     }

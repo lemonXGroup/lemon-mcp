@@ -118,7 +118,8 @@ capability map for humans and AI agents.
 ### Device and embedded web page
 
 - `toggle_vpn`: request VPN/PacketTunnel start or stop.
-- `open_web_page`: open an HTTP or HTTPS URL in Lemon's embedded WKWebView.
+- `open_web_page`: open an HTTP or HTTPS URL in Lemon's embedded WKWebView. Optional `observe_readiness` observes the fixed `window.__LEMON_E2E_READY__` boolean and bounded error counts.
+- `get_web_page_status`: read the result for the returned `navigation_id`, including navigation state, readiness, resource/script error counts and build identity; no page content or arbitrary JavaScript is exposed.
 - `close_web_page`, `refresh_web_page`, `go_back_web_page`,
   `go_forward_web_page`: control the current embedded page.
 

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "checkedAt": "2026-11-12",
   "scope": "current-public-mcp",
-  "toolCount": 70,
+  "toolCount": 71,
   "resourceCount": 2,
   "tools": [
     {
@@ -445,10 +445,34 @@
             "type": "string",
             "maxLength": 4096,
             "description": "HTTP or HTTPS URL to open inside Lemon"
+          },
+          "observe_readiness": {
+            "description": "Observe the fixed __LEMON_E2E_READY__ boolean and bounded resource/script error counts",
+            "type": "boolean"
           }
         },
         "required": [
           "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_web_page_status",
+      "description": "Reads the content-free navigation and page-ready receipt for one Lemon embedded browser command.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "navigation_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "navigation_id returned by open_web_page"
+          }
+        },
+        "required": [
+          "navigation_id"
         ],
         "additionalProperties": false
       }
