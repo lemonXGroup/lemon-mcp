@@ -84,9 +84,43 @@ export async function onResponse(ctx) {
 }
 ~~~
 
-ctx 仅包含当前方向的 request 或 response；不要假定两者同时存在。bodyText 只在正文可用且 UTF-8 有效时出现。返回 `{}`、null 或 undefined 表示不修改。HTTP header 值为字符串或 null，null 用于删除 header。HTTP body 返回 `{body:{text:string}}`；不能返回 body.base64、ctx 或整个 request/response。返回 status 会选择本地响应，具体阶段语义见完整 API。
+每次只提供当前方向的 `ctx.request` 或 `ctx.response`。省略 `body_mode` 时，仅有效 UTF-8 正文会提供 `bodyText`。返回 `{}`、`null` 或 `undefined` 表示不改动。默认模式用 `{body:{text:string}}` 返回文本，头字段值使用字符串或 `null`，后者表示删除。返回 `status` 会创建本地响应。
 
 scope=request/response 与 JS config.phase=header/body 是两个独立维度。规则的 JS action 绑定真实 script_id，例如 decoded config 为 `{"script_id":7,"phase":"body"}`。配置必须作为 action.config 的 JSON 字符串发送。
+
+### 读写 HTTP 二进制正文
+
+处理完整的二进制请求或响应时，先确认 `GET /api/rewrite/capabilities` 声明支持 `http_script_binary_body` 第 1 版。使用 MCP 时可调用 `get_rewrite_schema`。把规则限定到获授权的主机与路径，选择 JavaScript 动作，阶段设为 **请求正文** 或 **响应正文**，再选择 **字节**。以下是脚本 ID 为 7 时的配置，写入 `action.config` 时要序列化为 JSON 字符串。
+
+~~~json
+{"script_id":7,"phase":"body","body_mode":"bytes"}
+~~~
+
+处理二进制类型前，请在**设备的 `rewrite.js_binary_mime_types` 设置**中加入精确类型，例如 `application/octet-stream` 或 `application/x-protobuf`。该列表默认留空，不接受通配符。请保留非空的文本 MIME 白名单，明确声明的文本类型仍按该白名单匹配。缺少 Content-Type、类型无效或互相冲突时，字节脚本会跳过。导入规则不会修改设备名单。
+
+每次调用只提供当前方向的 `bodyBytes`，它是一份独立可写的 `Uint8Array`。即使内容恰好是合法 UTF-8，也不提供 `bodyText` 或 `bodyBase64`。下例分别绑定两个方向，单独向每个处理函数输入 `4C 01 00 FF 80`。
+
+~~~js
+export function onRequest({ request }) {
+  const b = request.bodyBytes
+  if (!(b instanceof Uint8Array) || b.length < 3 || b[0] !== 0x4c || b[1] !== 1) return {}
+  return { body: { bytes: b.subarray(2) } }
+}
+
+export function onResponse({ response }) {
+  const b = response.bodyBytes
+  if (response.status !== 200 || !(b instanceof Uint8Array) ||
+      b.length < 2 || b[0] !== 0x4c || b[1] !== 1) return {}
+  b[1] = 2
+  return { body: { bytes: b } }
+}
+~~~
+
+请求去掉两字节前缀，上游应收到 `00 FF 80`。响应将版本改为 2，客户端应收到 `4C 02 00 FF 80`。只改数组不会提交。返回正文时只选一种表示，支持 `body.bytes`（Uint8Array 视图）、`body.base64`（标准 Base64，按需补齐填充）或 `body.text`（UTF-8）。例如 `return { body: { base64: "AP+A" } }` 会写入 `00 FF 80`。空数组或空字符串清空正文，省略 `body` 保持原文。
+
+补丁可附带普通头字段，格式改变时可设置 `Content-Type`。字节模式禁止修改状态码、URL、内容编码和传输分帧字段。非法输出会丢弃该脚本的整个补丁。直接读写数组无需宿主模块权限。
+
+输入为 HTTP 内容解码后的字节。带 HTTP gzip 编码的响应不应再次解压。没有 Content-Encoding 的 gzip 文件仍保留文件字节。流式、分段及 multipart 消息跳过字节处理。正文超限、解码失败或内存不足时保留原始载荷。排查时先看重写调试事件，再核对接收端实收字节。旧文本脚本继续省略 `body_mode`，Header 和 WebSocket 阶段保持原契约。
 
 ## ESM 脚本包
 
@@ -115,6 +149,6 @@ content shorthand 仅用于单文件 main.js，不能与 manifest/modules 混用
 
 ## 限制与排查
 
-当前 App 的 JS 默认内存为 32 MiB，执行/响应超时经 FFI 配置为 30,000 毫秒；核心独立默认 250/500 毫秒不能代表 App 当前设置。设备可能保存了自定义配置，读取 get_rewrite_runtime_status 为准。HTTP 正文默认 2 MiB、最高 8 MiB，仍受 MIME、可缓冲性和内存预算限制。定时任务默认 10 秒、最大 60 秒。
+App 的 JS 内存配置默认 32 MiB，iOS 进程共享上限为 8 MiB。执行与等待超时默认均为 30,000 毫秒。设备可能保留自定义配置，可用 `get_rewrite_runtime_status` 检查。HTTP 正文长度默认 2 MiB、最高 8 MiB，仍受 MIME、缓冲与内存预算限制。定时任务默认 10 秒、最大 60 秒。
 
 可解码的压缩响应先解码再进入正文处理。WS 完整消息上限与 HTTP 正文上限不同，详见完整 API。超时、异常、队列或校验失败需要按具体错误排查；记录缺失与流量未发生是不同结论。脚本文档的源码核对不等于当前设备已通过运行验收。

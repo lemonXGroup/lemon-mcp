@@ -4,6 +4,8 @@
 
 This collection ships in the independent public repository: 16 chapters in Chinese and English, an onboarding guide, complete tool input schemas, and exact Rewrite/script references.
 
+**HTTP 字节脚本 · 2026-12-24 本地更新 / Local update**  [双向示例](reference/script-api.zh-CN.md#读写-http-二进制正文) · [Byte examples](reference/script-api.md#read-and-write-http-bytes) · [Capability and binding](reference/rewrite-rules.md#http-script-bytes) · [Verification](verification.md)
+
 ## AI 建议阅读顺序 / Start here
 
 1. [首次连接与操作指南（中文）](AI_GUIDE.zh-CN.md) / [AI guide](AI_GUIDE.md)

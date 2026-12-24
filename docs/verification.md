@@ -1,6 +1,6 @@
 # 文档来源与验证范围 / Documentation evidence
 
-核对日期 / Checked: **2026-11-12（手机模拟文件增量）**、**2026-11-10（Rewrite 匹配增量）**；其余内容沿用 **2026-11-07** 核对范围。 [手册合集 / Manual collection](README.md) · [机器可读来源清单 / Manifest](manifest.json)
+核对日期 / Checked: **2026-12-24（HTTP 字节脚本增量）**、**2026-11-12（手机模拟文件增量）**、**2026-11-10（Rewrite 匹配增量）**；其余内容沿用 **2026-11-07** 核对范围。 [手册合集 / Manual collection](README.md) · [机器可读来源清单 / Manifest](manifest.json)
 
 本合集以当前实现为准，但各部分的验证深度不同。不能把收录了全部用户手册理解为每个页面、按钮、平台和运行路径都已逐项验收。下表明确区分源码核对、迁移整理和运行证据。
 
@@ -8,7 +8,7 @@ This collection follows the implementation, with explicitly different evidence l
 
 | 内容 / Content | 来源与核对方式 / Evidence | 本次未覆盖 / Limits |
 | --- | --- | --- |
-| tools.md / tools.schema.json | 从当前公开 src/tools.ts 实际注册项生成，70 tools；逐项 JSON schema 与构建产物注册结果完全一致 | 不是所有工具的设备 E2E；schema 的存在不证明底层设备能力可用 |
+| tools.md / tools.schema.json | 历史核对时从 src/tools.ts 实际注册项生成，70 tools，最新工具数见 HTTP 字节脚本增量；逐项 JSON schema 与构建产物注册结果完全一致 | 不是所有工具的设备 E2E；schema 的存在不证明底层设备能力可用 |
 | AI_GUIDE 中英文 | 核对 index.ts、discovery.ts、apiClient.ts、resources.ts 与 App 认证路由；明确局域网、Listening、口令、重启及失败判定 | 当前没有连接向导、安全弹窗、文档 resources/prompts；指南不会自动加载 |
 | reference/script-api 中英文 | 按 App 默认模板、公共 API catalog、QuickJS 引擎、FFI、scheduler 与协议处理源码重写；区分同步/异步、HTTP/WS/定时契约 | 示例通过 JavaScript 语法和 JSON 结构检查；未执行 QuickJS 或真机脚本 |
 | reference/rewrite-rules.md | 核对 App WebControl 输入约束、核心加载/动作模型、Query、Host 通配、表达式、JSON Path、multipart 与 WS 能力 | 保存、运行时接纳和实际流量改写仍需分别验证 |
@@ -19,6 +19,22 @@ This collection follows the implementation, with explicitly different evidence l
 | 其他 manual 章节 | 整理自已有双语用户手册，修正已发现的认证、旧脚本示例、重写动作、协议边界和独立链接问题 | 未逐页逐项审计所有 App UI、Module renderer、CLI 跨平台行为及全部文字；不能标为全量实现验收 |
 
 The machine-readable manifest records adapted chapter origins, source hashes, and review scope. Source paths identify private App implementation provenance; readers do not need those files to use this public manual.
+
+## 2026-12-24 HTTP 字节脚本 · LemonMCP 1.2.0 / HTTP byte actions
+
+本次增加 HTTP 请求或响应正文的显式字节绑定。使用 `get_rewrite_schema` 检查 `http_script_binary_body` 第 1 版。`upsert_rewrite_rule` 验证每个动作，保留 `phase`、`body_mode` 和 `script_id`。旧设备或能力未知时，只允许停用已有规则，并在回执中标出 `enabled_only`。新端仍可完整编辑已停用规则。设备的精确 MIME 名单单独管理。详见[脚本 API](reference/script-api.zh-CN.md#读写-http-二进制正文)和[动作格式](reference/rewrite-rules.md#http-script-bytes)。
+
+LemonMCP 1.2.0 checks the device capability for HTTP byte actions and preserves the mode on save. Devices without verified support can disable an existing byte policy without changing its stored bindings. The updated MCP tools were also exercised against a signed iPhone build.
+
+| 核对项 / Check | 证据 / Evidence |
+| --- | --- |
+| 构建与工具参考 | `npm test` 通过 141 项测试，`npm run docs:check` 确认 77 个工具、2 个资源的参考与本地注册一致。 |
+| 客户端接口 | 使用已注册工具和模拟设备 API 核对双向新建、更新、旧端拒绝、能力缺失、启停、禁用分组、非法模式和远程脚本绑定。 |
+| 文档与样例 | 独立仓双语使用手册及脚本 API 的 ESM 示例均在 Node.js 24.1.0 执行。对输入 `4C 01 00 FF 80`，请求输出 `00 FF 80`，响应输出 `4C 02 00 FF 80`。核对设备能力与动作配置示例 JSON。 |
+| 真机收发 | 使用本地新构建中注册的 MCP 工具访问已签名 iPhone 版本。查询设备能力，保存临时双向脚本动作并回读。手机 HTTP/1.1 和 HTTP/2 各 63 项符合预期，包括 1、64、256 KiB 每档 20 次，以及 5 字节的视图、Base64 与未许可透传对照。 |
+| 范围 | 保持手机二进制许可名单为空。允许的 `text/plain` 携带非 UTF-8 字节，未许可的 `application/octet-stream` 原样透传。临时规则、脚本与 Hosts 已清理，VPN 恢复原状态。未验证手机 H3 或全部 UI。 |
+
+For each client protocol, the local origin checked every byte of 62 rewritten requests and one unchanged request. The embedded browser checked the corresponding responses using ArrayBuffer. HTTP/1.1 and HTTP/2 describe the phone-side requests. The controlled upstream used HTTP/1.1. The positive tests carried non-UTF-8 data under an allowed `text/plain` type. The device's empty binary allowlist kept `application/octet-stream` unchanged. These checks do not establish an on-device size guarantee or HTTP/3 acceptance.
 
 ## 2026-11-12 手机模拟文件 / Phone Mock file tools
 
@@ -47,12 +63,12 @@ App-side provenance (private monorepo paths; public readers do not need these fi
 
 This is a public MCP implementation/documentation sync with local mocked API evidence. It does not repeat the App commits' Stack acceptance, contact an iPhone, publish GitHub changes, or deploy a service. The public surface remains 67 tools / 2 resources; the documented WebSocket and multipart tool gaps remain separate work.
 
-## 已纠正的过时描述 / Corrected stale claims
+## 早期核对及增量修订 / Earlier review with updates
 
 - App 模板实际是 **export async function**；同步 export function 也合法，宿主操作需要按其 Promise 契约 await。不是 async export function。
-- 当前 App 已支持 HTTP/1 Upgrade 后的 WebSocket 消息重写；不能继续笼统写成 observe-only。公开 MCP 仍缺两个 WS 读取工具和远程 WS handler 枚举。
-- 支持的文本压缩响应可以有界解码后执行正文规则；这不代表支持压缩请求正文或任意流式正文。
-- HTTP patch 支持 headers/body.text，请求头阶段另支持 url/queryPolicy；WS patch 另支持 body.base64、drop 与文本注入，两者不能混写。
+- WebSocket 消息重写针对 HTTP/1 Upgrade 后的消息。当前 MCP 提供两个 WebSocket 读取工具，远程脚本也可声明 `onWebSocketMessage`。
+- 受支持的 HTTP 内容编码先经过有界解码。字节脚本收到解码后的正文。流式数据不进入完整正文处理。
+- 默认 HTTP 正文使用 `body.text`，请求头阶段另支持 `url/queryPolicy`。显式 HTTP 字节模式接受 `body.bytes`、`body.base64` 或 `body.text`。消息丢弃与注入只用于 WebSocket。
 - lemon:context.get() 返回执行环境元信息；当前流量位于处理函数参数 ctx.request / ctx.response / ctx.message。
 - App/FFI 当前重写超时默认 30,000 ms；核心独立的 250/500 ms 不是 App 默认值。定时任务默认 10 秒，上限 60 秒。
 - 受保护设备接口要求有效口令；环境变量缺失仍可启动进程不等于认证可选。产品权限与口令认证分别判断。

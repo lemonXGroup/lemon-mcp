@@ -4,6 +4,8 @@
 
 Source review date: **2026-11-07**. This reference describes the Lemon App's QuickJS ESM implementation and the public MCP project's current interface. A documented App capability may require a newer MCP release or manual configuration in Lemon; inspect the connected server's tools before using it.
 
+**2026-12-24 local update** covers HTTP byte scripts. Check the [capability and binding requirements](rewrite-rules.md#http-script-bytes) before use.
+
 ## 1. Runtime and package contract
 
 Lemon executes JavaScript in a bounded QuickJS runtime on the iPhone. Rewrite scripts run in the capture runtime; scheduled scripts run through its scheduler. Installing the desktop MCP server does not turn these scripts into desktop Node.js programs.
@@ -62,7 +64,7 @@ A JavaScript rule action refers to an existing script, for example `{"scope":"re
 
 Each invocation receives the current direction only: `onRequest` has `ctx.request`, `onResponse` has `ctx.response`, and WebSocket has `ctx.message`. Do not assume the other members exist. The same `onRequest` or `onResponse` function may be called from header or body rules; there is no documented `ctx.phase` field. Keep separate scripts if the logic needs an unambiguous phase.
 
-The App implements WebSocket scopes and handlers. The public MCP snapshot reviewed here still lacks the dedicated WebSocket inspection tools, and `prepare_remote_rewrite_script.required_handlers` accepts only `onRequest` and `onResponse`. Do not pass `onWebSocketMessage` to that enum. Validate the installed server's actual schema before configuring a WebSocket workflow.
+WebSocket uses `onWebSocketMessage` and a separate patch. Remote script preparation supports this handler in `required_handlers`.
 
 ## 3. HTTP input context
 
@@ -77,13 +79,16 @@ The request or response member is a plain object with the following fields:
 | `method` | Method string, or `""` if the invocation has no method |
 | `status` | HTTP status, or `0` if absent, commonly in request phases |
 | `headers` | Plain object with header-name keys and string values |
-| `bodyText` | Optional string, present only when body bytes are supplied and valid UTF-8 |
+| `bodyText` | Available UTF-8 string in default body mode only |
+| `bodyBytes` | Private `Uint8Array` in explicit byte mode only, including an admitted empty body |
 
 Header names are not guaranteed to have one capitalization. Use a case-insensitive lookup. Repeated occurrences of the same object key retain the last assigned value, so this object cannot preserve every duplicate header; use an appropriate native rule action when exact duplicate handling matters. This is not a browser `Headers`, `Request`, or `Response` object: it has no `.get()`, `.text()`, or `.json()` methods.
 
-Header hooks do not provide a buffered body. Body hooks require the protocol layer to admit and buffer the body within its limits. Missing `bodyText` can mean unavailable, skipped, or non-UTF-8 content. Check `typeof bodyText === "string"`; an empty string is a valid text body. HTTP rewrite context has no documented `bodyBytes` or `bodyBase64` field.
+Header hooks receive no body. In default mode use `typeof bodyText === "string"` to distinguish an empty string from an absent field. HTTP byte mode provides only `bodyBytes`, with no parallel text or Base64 input.
 
 ## 4. HTTP return schema
+
+### Default text mode
 
 Return a patch object, or return `undefined`, `null`, or `{}` for no change. Async handlers may return a Promise resolving to the same values. Mutating the input alone does not submit a patch.
 
@@ -101,7 +106,7 @@ type HttpPatch = {
 
 In a body phase, `body.text` without `status` produces a body replacement. At a header phase, `body.text` produces a local response. Returning `status` produces a local response even at a body phase; it is not a status-only edit while preserving an upstream response body. Valid statuses are integers from 100 to 599. The generated local response uses `text/plain; charset=utf-8`; choose a native local-response action when you need its explicit response configuration. Protocol code manages framing and body length when adopting a replacement.
 
-Unknown result fields are rejected. In HTTP phases, `body.base64`, `bodyBytes`, `redirect`, `cookies`, `stop`, `args`, `drop`, `injectBefore`, and `injectAfter` are not valid output fields. Nested body keys other than `text` are rejected. Returning an object as `body.text`, returning the complete `ctx`, or returning an array instead of a patch does not satisfy the contract.
+Default mode accepts only `body.text` in a body patch. Unknown fields, top-level `bodyBytes`, `redirect`, `cookies`, `stop`, `args` and WebSocket operations are invalid. Do not return the complete `ctx`, an array or a raw JSON object in place of text.
 
 Example, attach this script to a **response body** JavaScript action:
 
@@ -119,6 +124,58 @@ export async function onResponse(ctx) {
   };
 }
 ```
+
+### Read and write HTTP bytes
+
+Use **Bytes** for a complete binary request or response. First check that `GET /api/rewrite/capabilities` advertises `http_script_binary_body` version 1. In MCP, use `get_rewrite_schema`. Limit the rule to your authorized host and path, select an HTTP **request body** or **response body** JavaScript action, and choose **Bytes**. The decoded action config below uses script ID 7. Send it as a JSON string in `action.config`.
+
+```json
+{"script_id":7,"phase":"body","body_mode":"bytes"}
+```
+
+For binary traffic, add the exact media type, such as `application/octet-stream` or `application/x-protobuf`, to **`rewrite.js_binary_mime_types` on the device**. This list starts empty. Wildcards do not grant binary access. Keep the text MIME allowlist nonempty. Declared text types still use that allowlist. An absent, invalid or conflicting Content-Type skips byte scripts. Importing a rule never changes the device list.
+
+Each handler sees one private `Uint8Array` in `bodyBytes`, even for valid UTF-8. Byte mode omits `bodyText` and `bodyBase64`. For this example, bind each direction separately and feed both handlers the sample `4C 01 00 FF 80`.
+
+```js
+export function onRequest({ request }) {
+  const b = request.bodyBytes
+  if (!(b instanceof Uint8Array) || b.length < 3 || b[0] !== 0x4c || b[1] !== 1) return {}
+  return { body: { bytes: b.subarray(2) } }
+}
+
+export function onResponse({ response }) {
+  const b = response.bodyBytes
+  if (response.status !== 200 || !(b instanceof Uint8Array) ||
+      b.length < 2 || b[0] !== 0x4c || b[1] !== 1) return {}
+  b[1] = 2
+  return { body: { bytes: b } }
+}
+```
+
+The upstream receives `00 FF 80` for the request. The client receives `4C 02 00 FF 80` for the response. Editing the array alone changes nothing. Return exactly one of `body.bytes` (a Uint8Array view), `body.base64` (canonical padded Base64) or `body.text` (UTF-8). For example, `return { body: { base64: "AP+A" } }` writes `00 FF 80`. An empty array or string clears the body. Omit `body` to keep it.
+
+Only ordinary headers may accompany the body. Set `Content-Type` if the format changes. Leave status, URL, content encoding and framing to Lemon. Invalid output discards the script's entire patch. No host permissions are needed for array access.
+
+The input follows HTTP content decoding. Do not decompress an HTTP gzip response twice. A gzip file sent without Content-Encoding remains a gzip file. Streaming, partial and multipart messages are skipped. A size, decoding or memory failure leaves the original payload intact. Check rewrite debug events, then compare the actual bytes at the receiving endpoint. Omit `body_mode` for existing text scripts. Header and WebSocket handlers keep their existing contracts.
+
+#### Validation and commit
+
+```ts
+type HttpBytePatch = {
+  headers?: Record<string, string | null>
+  body?:
+    | { bytes: Uint8Array, base64?: never, text?: never }
+    | { base64: string, bytes?: never, text?: never }
+    | { text: string, bytes?: never, base64?: never }
+}
+```
+
+- Returning `undefined`, `null`, `{}` or ordinary headers alone keeps the original body. An explicit `body` must be a plain object with one own data field. Empty objects, `body: null`, unknown keys, accessors and multiple keys are rejected, even if one value is `undefined`.
+- Only a live `Uint8Array` view is valid. A subarray writes its own range. Raw ArrayBuffers, number arrays, other view types and detached or out-of-bounds views are invalid. Base64 requires the RFC 4648 standard alphabet and canonical padding. Whitespace, URL-safe variants and noncanonical trailing bits are rejected. Passing Base64 to `body.text` sends the literal characters.
+- Do not return `status`, `url`, `queryPolicy`, top-level `bodyBytes`, WebSocket operations or pseudo-headers. Setting or deleting `Content-Length`, `Transfer-Encoding`, `Content-Encoding`, `Trailer` or `Content-Range` is prohibited. Use `bodyBytes.byteLength` for the view length.
+- Only complete buffered bodies qualify. HEAD responses, bodyless statuses, ranges, upgrades, tunnels and streams are skipped. An unchanged body preserves the original compressed entity. A changed payload is sent as identity, with framing, length and stale integrity fields handled by the protocol layer. For application-level gzip files, asynchronous `ungzip` and `gzip` in `lemon:utils` require the `utils` permission and have a separate 2 MiB limit.
+- The HTTP rewrite limit defaults to 2 MiB and can be configured up to 8 MiB. It applies separately to input, decoded content and output. All QuickJS runtimes on iOS share 8 MiB and native buffers have separate budgets. Raising the body limit cannot guarantee allocation. Reuse the current invocation's array and avoid retaining it in module state.
 
 ## 5. WebSocket input and result
 
@@ -269,7 +326,7 @@ The following are source defaults and ceilings, not a promise that a connected d
 
 | Resource | Current source value |
 | --- | --- |
-| QuickJS heap / stack | 32 MiB / 256 KiB |
+| QuickJS heap / stack | Shared iOS ceiling 8 MiB, other platforms 32 MiB / 256 KiB stack |
 | App-configured rewrite execution / response timeout default | 30,000 ms for each; actual persisted device configuration can differ |
 | Standalone core `JsRuntimeConfig` execution / response defaults | 250 ms / 500 ms; App/FFI configuration overrides these |
 | Scheduled execution / response timeout default | 10 seconds; task configuration ceiling 60 seconds |
@@ -290,7 +347,7 @@ The HTTP body ceiling does not increase the HTTP host API's 2 MiB bound, WebSock
 
 HTTP/1 and HTTP/2 share the header/body action model. Current App source also routes admitted HTTP/3 streams through the common rewrite pipeline; actual HTTP/3 interception requires the device's enabled protocol support and interception prerequisites. HTTP/3 `CONNECT` is rejected in the current source, so ordinary HTTP/3 support does not establish WebSocket-over-HTTP/3 support.
 
-For supported textual **responses**, identity, gzip, deflate, and Brotli encodings can use bounded decoding before body rules. Unsupported/stacked encodings and decode/size/budget failures preserve the original encoded representation. This response capability does not imply general compressed request-body rewriting. SSE and other streaming data do not become complete buffered text bodies for arbitrary HTTP body scripts. Multipart request-body changes use the dedicated native multipart action; the current engine skips ordinary request-body JavaScript dispatch for multipart input. See [Rewrite rules](rewrite-rules.md).
+Hooks require complete buffered requests or responses and successful decoding of any HTTP content encoding. Unsupported encodings, decode failures and budget failures preserve the original representation. Streams such as SSE are skipped. Use the dedicated native action for multipart requests. See [Rewrite rules](rewrite-rules.md).
 
 The public MCP project currently exposes script validation, creation/revision publication, fetching, deletion, and rollback. Saving a script does not attach it to a rewrite rule, enable the rule, enable JavaScript rewriting globally, or start capture. Validate a package, publish it, attach a narrow matching rule with the intended scope/phase, check enablement/runtime state, and then verify a new matching request. Consult [Compatibility](compatibility.md) for public-tool gaps before promising an end-to-end operation.
 

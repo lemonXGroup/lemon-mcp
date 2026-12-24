@@ -18,6 +18,7 @@ import {
 import { maximumCapturedBodyChunkBytes, normalizeCapturedRequest, readCapturedBody } from "./capturedRequest";
 import { exactHostForKeyword, filterTrafficItems } from "./trafficSearch";
 import { registerVersionTools } from "./version";
+import { supportsHttpScriptBytes, usesHttpScriptBytes } from "./httpScriptBody";
 import { hasHostWildcardConditions, supportsHostWildcards } from "./rewriteMatching";
 
 const scheduledScriptPackageSchema = z.object({
@@ -1079,45 +1080,63 @@ export function registerTools(server: McpServer) {
 
   // 22. upsert_rewrite_rule
   server.registerTool("upsert_rewrite_rule", {
-    description: "Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks device host-wildcard support before saving; disabling an existing policy remains available. To update, ensure the rule object has an 'id'. Returns id_text and persisted/runtime_applied/apply_deferred. If persisted=true, use that id for changes or retry reload; never create a duplicate after a runtime failure.",
+    description: "Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks host wildcard and HTTP script byte support before saving. When byte support is unavailable, an existing policy can only be disabled with its original groups and no remote changes. To update, ensure the rule object has an 'id'. Returns id_text and persisted/runtime_applied/apply_deferred. If persisted=true, use that id for changes or retry reload; never create a duplicate after a runtime failure.",
     inputSchema: {
       rule_json: z.string().describe("JSON string specifying Policy metadata. For updates set id to the original id_text decimal string, or a safe positive integer. Omit id_text and read-only fields. Unsafe numeric ids are rejected. Example: {\"name\":\"Mock API\",\"enabled\":true,\"priority\":100}"),
-      groups_json: z.string().describe("JSON string array of MatchGroup objects. Each group has group_key, order, match_mode (default/expression), match_expression, host/path/query/method conditions (AND in default mode) and actions. Host eq/prefix/suffix/contains accept * and ? on supported devices; leading *. includes the root domain. Multiple groups are evaluated in order without short-circuiting."),
+      groups_json: z.string().describe("JSON string array of MatchGroup objects. Each group has group_key, order, match_mode (default/expression), match_expression, host/path/query/method conditions (AND in default mode) and actions. Host eq/prefix/suffix/contains accept * and ? on supported devices; leading *. includes the root domain. Multiple groups are evaluated in order without short-circuiting. For HTTP request/response js actions, encode {\"script_id\":7,\"phase\":\"body\",\"body_mode\":\"bytes\"} as the config JSON string to read bodyBytes. Omit body_mode for legacy scripts. Check get_rewrite_schema for device support."),
       remote_scripts_json: z.string().optional().describe("Optional JSON array from prepare_remote_rewrite_script. New resources: {temporary_id:string,name,token}, IDs 9000000000000000..9007199254740991 referenced by actions. Shared source edits: {temporary_id:string,script_id,source_generation,active_revision,name,token}, using current metadata. The iPhone commits resources and the parent rule atomically.")
     }
   }, async ({ rule_json, groups_json, remote_scripts_json }) => {
     let requestedID: unknown;
     let mutationRequested = false;
+    let disableOnly = false;
     try {
       const rule = JSON.parse(rule_json);
       validateRewritePolicyID(rule);
       requestedID = rule.id;
       const groups = JSON.parse(groups_json);
+      const binary = usesHttpScriptBytes(groups);
+      const disablingExistingPolicy = rule.id !== undefined && rule.enabled === false;
       const targetActions = Array.isArray(groups) ? groups.flatMap((group: any) => group.actions || [])
         .filter((action: any) => requestTargetActions.includes(action.action)) : [];
       for (const action of targetActions) {
         action.config = JSON.stringify(normalizeRequestTarget(action.action, JSON.parse(action.config), action.scope));
       }
-      if (targetActions.length) {
-        const capabilities = await lemonApi.get<any>("/api/rewrite/capabilities");
-        if (!supportsRequestTarget(capabilities)) throw new Error("The device needs an update for URL/Query/HTTP redirect actions.");
-      }
-
-      const multipart = Array.isArray(groups) && groups.some((group: any) => group.actions?.some((action: any) =>
-        action.action === "body_replace" && JSON.parse(action.config || "{}").mode === "multipart"));
-      if (multipart) {
-        const capabilities = await lemonApi.get<any>("/api/rewrite/capabilities");
-        if (capabilities?.multipart_request_body?.supported !== true) throw new Error("The device needs an update for multipart request rewrites.");
-      }
-      const disablingExistingPolicy = rule.id !== undefined && rule.enabled === false;
-      if (!disablingExistingPolicy && hasHostWildcardConditions(groups)) {
-        let capabilities: unknown;
+      const multipart = groups.some((group: any) => group.actions?.some((action: any) =>
+        action.action === "body_replace" && JSON.parse(action.config).mode === "multipart"));
+      const wildcards = (binary || !disablingExistingPolicy) && hasHostWildcardConditions(groups);
+      if (binary || targetActions.length || multipart || wildcards) {
+        // Check all requirements against the same device snapshot, including disabled groups.
+        let capabilities: any;
         try {
           capabilities = await lemonApi.get("/api/rewrite/capabilities");
         } catch (error) {
-          throw new Error(`Cannot verify host wildcard support: ${apiErrorMessage(error)}. Update the device if the capability endpoint is unavailable.`);
+          if (!binary || !disablingExistingPolicy) {
+            const feature = binary ? "HTTP script byte" : wildcards ? "host wildcard" : "rewrite";
+            throw new Error(`Cannot verify ${feature} support: ${apiErrorMessage(error)}. Update the device if the capability endpoint is unavailable.`);
+          }
         }
-        if (!supportsHostWildcards(capabilities)) {
+        if (binary && !supportsHttpScriptBytes(capabilities)) {
+          if (!disablingExistingPolicy) {
+            throw new Error("HTTP script byte actions require http_script_binary_body version 1 and portable schema 7. Update the device before saving.");
+          }
+          const drafts = remote_scripts_json === undefined ? [] : JSON.parse(remote_scripts_json);
+          if (!Array.isArray(drafts) || drafts.length) {
+            throw new Error("An unsupported device can only disable the existing policy. Omit remote_scripts_json.");
+          }
+          // Preserve the stored rule when a device cannot safely decode its byte bindings.
+          disableOnly = true;
+          mutationRequested = true;
+          const res = await lemonApi.put('/api/rewrite', { rule, groups, enabled_only: true });
+          return rewriteMutationResult(res, "disable", requestedID);
+        }
+        if (targetActions.length && !supportsRequestTarget(capabilities)) {
+          throw new Error("The device needs an update for URL/Query/HTTP redirect actions.");
+        }
+        if (multipart && capabilities?.multipart_request_body?.supported !== true) {
+          throw new Error("The device needs an update for multipart request rewrites.");
+        }
+        if (wildcards && !supportsHostWildcards(capabilities)) {
           throw new Error("Host wildcards require device host_wildcards version 1, root_domain=true and all four operators; update the device before saving this rule.");
         }
       }
@@ -1132,7 +1151,7 @@ export function registerTools(server: McpServer) {
       }
       return rewriteMutationResult(res, "upsert", requestedID);
     } catch (error: unknown) {
-      return rewriteMutationFailure(error, "upsert", requestedID, mutationRequested);
+      return rewriteMutationFailure(error, disableOnly ? "disable" : "upsert", requestedID, mutationRequested);
     }
   });
 
@@ -1154,14 +1173,22 @@ export function registerTools(server: McpServer) {
 
   // 24. get_rewrite_schema
   server.registerTool("get_rewrite_schema", {
-    description: "Returns the exact JSON schema and accepted enum values for creating or updating Rewrite Rules and Actions.",
+    description: "Returns the rewrite policy and action schema, including live device support for HTTP script bodyBytes and URL/Query actions. Check device MIME settings separately.",
   }, async () => {
     let targetCapability = "Device support unknown (capability request unavailable).";
-    try { const capabilities = await lemonApi.get<any>("/api/rewrite/capabilities"); targetCapability = supportsRequestTarget(capabilities) ? "Device URL/Query/HTTP redirect support: version 1." : "Device needs an update for URL/Query/HTTP redirect actions."; } catch {}
+    let binaryCapability = "HTTP script byte support unknown. Do not save byte actions until the capability check succeeds.";
+    try {
+      const capabilities = await lemonApi.get<any>("/api/rewrite/capabilities");
+      targetCapability = supportsRequestTarget(capabilities) ? "Device URL/Query/HTTP redirect support: version 1." : "Device needs an update for URL/Query/HTTP redirect actions.";
+      binaryCapability = supportsHttpScriptBytes(capabilities)
+        ? "Device advertises http_script_binary_body version 1. Check body limits, rewrite.js_enabled and the device MIME list separately."
+        : "Device needs an update for HTTP script byte actions (http_script_binary_body version 1).";
+    } catch { /* Keep both capabilities unknown on unreachability. */ }
     const schema = `
 # Lemon Rewrite Configuration Schema
 
 ${targetCapability}
+${binaryCapability}
 
 When calling \`upsert_rewrite_rule\`, you need to provide \`rule_json\` and \`groups_json\`.
 
@@ -1209,7 +1236,15 @@ Query policies: auto uses explicit target query; otherwise preserves original on
 
 - "js": Invokes an ESM script package by id. Its config is a JSON string such as {"script_id":7,"phase":"body"}.
 
-Multipart request fields use config JSON strings with mode="multipart", scope="request", and portable schema_version=4. Example config: {"mode":"multipart","operation":"set","field":"role","occurrence":{"kind":"all"},"find":"","replace":"admin","regex":false}. Operations are set, replace, delete, append. Replace requires nonempty find and supports regex captures; delete requires empty find/replace and regex=false. Append omits occurrence. Other operations require occurrence {"kind":"all"} or {"kind":"index","index":0} (zero-based, 0..1023). Exact field names include whitespace, exclude _charset_, and cannot contain CR/LF/NUL. Files are preserved; multipart response/compressed/large streaming edits are unsupported. GET /api/rewrite/capabilities reports device support; 404 or a missing capability requires upgrading. When request-target actions are absent, rules with host wildcards export schema 5; remaining rules without multipart continue to export schema 2/3. Normal text/regex remains suitable for application/x-www-form-urlencoded; never use raw text replacement for a multipart upload.
+Multipart request fields use config JSON strings with mode="multipart", scope="request", and portable schema_version=4. Example config: {"mode":"multipart","operation":"set","field":"role","occurrence":{"kind":"all"},"find":"","replace":"admin","regex":false}. Operations are set, replace, delete, append. Replace requires nonempty find and supports regex captures; delete requires empty find/replace and regex=false. Append omits occurrence. Other operations require occurrence {"kind":"all"} or {"kind":"index","index":0} (zero-based, 0..1023). Exact field names include whitespace, exclude _charset_, and cannot contain CR/LF/NUL. Files are preserved; multipart response/compressed/large streaming edits are unsupported. GET /api/rewrite/capabilities reports device support; 404 or a missing capability requires upgrading. When byte and request-target actions are absent, rules with host wildcards export schema 5; remaining rules without multipart continue to export schema 2/3. Normal text/regex remains suitable for application/x-www-form-urlencoded; never use raw text replacement for a multipart upload.
+
+## HTTP script bytes
+
+For a request or response js action, encode {"script_id":7,"phase":"body","body_mode":"bytes"} as its config string. Require GET /api/rewrite/capabilities to advertise http_script_binary_body version 1 (portable rules v7, backups v8). The local rule payload has no schema_version. If byte support is missing or unknown, only disabling an existing policy is allowed. Send the original groups and enabled=false without remote changes. Check enabled_only in the result. Omit body_mode to keep text behavior. Header and WebSocket phases do not accept this mode.
+
+Read ctx.request.bodyBytes or ctx.response.bodyBytes, a private Uint8Array of the complete HTTP-decoded body. Return {body:{bytes:view}}, {body:{base64:"AP+A"}} or {body:{text:"ok"}}. Return exactly one representation. An empty value clears the body. Omitting body keeps it. Ordinary headers are optional. No status, url, queryPolicy, framing or encoding overrides. This mode does not expose compressed HTTP wire bytes, partial or streaming bodies.
+
+For binary MIME types, allow the exact type in device rewrite.js_binary_mime_types (initially empty). The text whitelist must remain nonempty. An accepted save does not imply execution. Check debug events and verify bytes at the receiving endpoint.
 
 ## 3. ESM Script Package
 

@@ -259,6 +259,8 @@ Read the [remote script lifecycle](docs/reference/remote-scripts.md) before usin
 For updates, copy `id_text` into `rule.id` and omit read-only fields. Unsafe JavaScript numeric ids are rejected; see [exact policy identifiers](docs/reference/rewrite-rules.md#exact-policy-identifiers).
 - `get_rewrite_schema`: return the current rule, action, and package schema.
 
+Check `get_rewrite_schema` for `http_script_binary_body` version 1 before binding an HTTP byte script. Use `phase="body"` with `body_mode="bytes"`. Allow the exact binary MIME type in `rewrite.js_binary_mime_types` on the device. Read `bodyBytes` and return `{ body: { bytes } }` to replace the decoded body. See [HTTP script bytes](docs/reference/rewrite-rules.md#http-script-bytes).
+
 Conditions inside one MatchGroup use AND. Matching groups use OR. The exact
 accepted fields and action values are returned by `get_rewrite_schema` and
 should be read before generating a rule.

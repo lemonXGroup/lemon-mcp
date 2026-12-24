@@ -1,7 +1,7 @@
 import { rewritePolicyID } from "./rewriteIdentifiers";
 import { apiErrorMessage } from "./rewriteScripts";
 
-type MutationOperation = "upsert" | "delete";
+type MutationOperation = "upsert" | "delete" | "disable";
 type MutationObject = Record<string, unknown>;
 const reloadEndpoint = "/api/rewrite/reload";
 
@@ -43,7 +43,9 @@ function mutationResult(
   const details = errorDetails ? Object.fromEntries(Object.entries(errorDetails).filter(([, item]) => typeof item === "string")) : undefined;
   let message: string;
   if (persisted === true) {
-    const saved = operation === "delete" ? "The rule was deleted from local storage." : "The rule was saved to local storage.";
+    const saved = operation === "delete" ? "The rule was deleted from local storage."
+      : operation === "disable" ? "Only the stored policy was disabled. No other edits were saved because HTTP byte support could not be verified."
+      : "The rule was saved to local storage.";
     if (runtimeFailed || failed) {
       message = saved + (operation === "delete" ? " Do not repeat the deletion." : " Do not create the rule again; update the existing id_text if changes are needed.")
         + " Retry runtime application with reload_rewrite_runtime (POST /api/rewrite/reload).";
@@ -62,6 +64,7 @@ function mutationResult(
   }
   const projection = {
     success: !failed,
+    ...(operation === "disable" ? { enabled_only: true } : {}),
     id,
     id_text: idText,
     persisted,

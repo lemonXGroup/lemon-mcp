@@ -8,7 +8,7 @@ Source contract reviewed on 2026-11-14. Check the connected phone before using t
 
 Read GET /api/rewrite/capabilities directly, or use get_rewrite_schema through the updated MCP. Missing/unreachable capability means support is unknown. Updated upsert_rewrite_rule validates configs and refuses to write these actions to an unsupported device.
 
-All three actions require scope=request and run at request headers. config remains a JSON **string** in WebControl and MCP payloads. Exports containing any of these actions use portable ordinary/DRM schema_version=6 and cloud/local recovery version 7. Readers still accept the existing redirect action in portable versions 2–5 and backup versions 3–6, using status=307 and query_policy=auto when absent. No migration or separate legacy action exists. Older clients must reject version 6 portable documents. Local upsert rule metadata has no schema_version.
+All three actions require scope=request and run at request headers. config remains a JSON **string** in WebControl and MCP payloads. These actions require at least portable ordinary/DRM schema_version=6 and cloud/local recovery version 7. Adding an [HTTP byte action](rewrite-rules.md#http-script-bytes) raises those versions to 7 and 8. Readers still accept the existing redirect action in portable versions 2–5 and backup versions 3–6, using status=307 and query_policy=auto when absent. No migration or separate legacy action exists. Older clients must reject version 6 portable documents. Local upsert rule metadata has no schema_version.
 
 | Action | Decoded config | Effect |
 | --- | --- | --- |

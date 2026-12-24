@@ -50,7 +50,7 @@ Read the complete [rules/action reference](https://raw.githubusercontent.com/lem
 | Method / path | Input |
 | --- | --- |
 | GET /api/rewrite | Bare array of policies with portable groups, except protected content |
-| GET /api/rewrite/capabilities | Read live request_target_rewrite, host_wildcards and multipart request body flags, and portable_schema_versions |
+| GET /api/rewrite/capabilities | Read live http_script_binary_body, request_target_rewrite, host_wildcards and multipart request body flags, and portable_schema_versions |
 | POST /api/rewrite | JSON {"rule":{name,enabled,priority},"groups":[...]} |
 | PUT /api/rewrite | Same complete payload, with existing rule.id |
 | DELETE /api/rewrite | Query id = policy's numeric ID |
@@ -98,6 +98,8 @@ Minimal side-effect-free package to validate (add name to create, id to update):
 ~~~
 
 Create the script, read back its actual id, then bind an action with the relevant scope and string config containing script_id and phase. A saved package by itself is not a traffic rule.
+
+For HTTP byte actions, require http_script_binary_body supported=true and version 1, modes including bytes, scopes including request and response, input bodyBytes, outputs including bytes/base64/text, and portable_schema_version 7. Require explicit phase=body and body_mode=bytes in the js config. Verify the exact binary MIME permission on the device. A missing Content-Type skips byte handlers. Do not drop body_mode to force an older phone to accept an edit.
 
 ## Remote script sources
 

@@ -62,6 +62,8 @@ Read existing rules and runtime status first. Create with `upsert_rewrite_rule` 
 
 Validate a script package before publishing its immutable revision, then bind the returned script_id to the action. Remote scripts have their own [prepare and update flow](reference/remote-scripts.md). Verify request acceptance, persisted readback, runtime application, and a newly generated real request separately.
 
+Check `get_rewrite_schema` for `http_script_binary_body` version 1 before binding an HTTP byte script. Use `phase="body"` with `body_mode="bytes"`. Allow the exact binary MIME type in `rewrite.js_binary_mime_types` on the device. Read `bodyBytes` and return `{ body: { bytes } }` to replace the decoded body. Omit the mode for existing text actions. When device support cannot be verified, disabling an existing byte policy only changes the enabled flag.
+
 ## Read the right documentation
 
 - Capture: [Requests](manual/requests.en-US.md), [TUN](manual/tun.en-US.md), [MITM](manual/mitm.en-US.md).

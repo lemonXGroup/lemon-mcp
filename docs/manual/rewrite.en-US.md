@@ -110,6 +110,8 @@ export async function onRequest(ctx) {
 
 Use a native ESM handler and return a valid modification object; do not return request, response, or ctx directly. Host network calls require explicit http permission and await with controlled lemon:http. Do not put sensitive values in log output.
 
+For a binary protocol, select **Bytes** on an HTTP request or response body JavaScript action. Set `phase="body"` and `body_mode="bytes"`, then allow the exact binary type in the device’s `rewrite.js_binary_mime_types` setting. Missing Content-Type skips the handler. Read `bodyBytes` and return `{ body: { bytes } }` to replace the body. See the [script examples](scripts.en-US.md).
+
 ## Save, apply, and verify
 
 Use this order when checking a rule:
@@ -173,7 +175,7 @@ export function onRequest(ctx) {
 
 Mutating ctx.request.url alone does not change the actual destination. url/queryPolicy are invalid in body, response and WebSocket outputs. Use the native HTTP Redirect action for a real 3xx response.
 
-New actions require portable/DRM document v6 and cloud/local recovery v7. Older clients should reject these documents. Check the phone's request_target_rewrite version 1 capability before Web/MCP writes. Matching uses the captured original URL; URL/Query actions transform the selected target in order. A real redirect resolves Location at its position, so place it after target modifications.
+URL, Query and redirect actions require at least portable/DRM document v6 and cloud/local recovery v7. HTTP byte scripts raise these requirements to v7 and v8. Older clients should reject these documents. Check the phone's request_target_rewrite version 1 capability before Web/MCP writes. Matching uses the captured original URL; URL/Query actions transform the selected target in order. A real redirect resolves Location at its position, so place it after target modifications.
 
 Protected destinations, reject/bypass, DNS/Hosts and egress policies still apply. H1/H2 retain the initial origin connection and TLS negotiation used by the existing MITM architecture; a failing initial handshake can prevent rewriting. Internal rewriting and local 3xx responses submit no business request to the original origin.
 

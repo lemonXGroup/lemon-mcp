@@ -34,6 +34,8 @@ The Skill can use direct WebControl HTTP with Python 3.10+ and no MCP installati
 
 For Rewrite matching, read the rule reference before generating conditions. Query matches the raw query without the leading ?. Host eq/prefix/suffix/contains support * and ?; eq *.example.com includes the root and all subdomains. The other operators retain string-position semantics. Public MCP upsert verifies device host_wildcards support before saving; direct HTTP callers must check capabilities themselves. Without request-target actions, wildcard shares use schema 5 and backups use version 6; query adds no portable version and older clients reject the field.
 
+Check `get_rewrite_schema` for `http_script_binary_body` version 1 before binding an HTTP byte script. Use `phase="body"` with `body_mode="bytes"`. Allow the exact binary MIME type in `rewrite.js_binary_mime_types` on the device. Read `bodyBytes` and return `{ body: { bytes } }` to replace the decoded body.
+
 For target changes, read request-target.md: redirect is actual HTTP 3xx (default 307), url_rewrite is internal upstream modification, and query_mod edits ordered entries. Existing redirect uses the same identifier and missing-field defaults, with no migration action. Target actions use portable/DRM schema 6 and backup/recovery 7; check request_target_rewrite version 1.
 
 ## All user manual chapters

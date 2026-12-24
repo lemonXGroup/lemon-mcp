@@ -2,7 +2,7 @@
 
 [Manual](../README.md) · [AI guide](../AI_GUIDE.md) · [Full input schemas](tools.schema.json) · [Compatibility](compatibility.md)
 
-Generated from the current public tool registration and Zod schemas on 2026-12-11. This snapshot registers **77 tools** and **2 resources**. These are the public interfaces; check device capabilities and compatibility before generating newer rules.
+Generated from the current public tool registration and Zod schemas on 2026-12-24. This snapshot registers **77 tools** and **2 resources**. These are the public interfaces; check device capabilities and compatibility before generating newer rules.
 
 | Tool | Input fields | Description |
 | --- | --- | --- |
@@ -67,9 +67,9 @@ Generated from the current public tool registration and Zod schemas on 2026-12-1
 | `reload_rewrite_runtime` |  | Requests the active rewrite snapshot to reload from runtime.sqlite. This may fail when the VPN runtime is not running; persisted scripts are unaffected. |
 | `delete_rewrite_script` | id | Delete a rewrite script by its numeric ID. |
 | `list_rewrite_rules` |  | Fetches all existing rewrite policies and their MatchGroups. Use each policy id_text decimal string as rule.id when updating, or as delete_rewrite_rule id. The legacy numeric id may exceed JavaScript safe integer precision. Construct policy metadata explicitly; do not pass id_text or other read-only fields back in rule_json. This response includes all rule bodies, so use narrow read-only SQL with CAST(id AS TEXT) for bounded checks. |
-| `upsert_rewrite_rule` | rule_json, groups_json, remote_scripts_json? | Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks device host-wildcard support before saving; disabling an existing policy remains available. To update, ensure the rule object has an 'id'. Returns id_text and persisted/runtime_applied/apply_deferred. If persisted=true, use that id for changes or retry reload; never create a duplicate after a runtime failure. |
+| `upsert_rewrite_rule` | rule_json, groups_json, remote_scripts_json? | Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks host wildcard and HTTP script byte support before saving. When byte support is unavailable, an existing policy can only be disabled with its original groups and no remote changes. To update, ensure the rule object has an 'id'. Returns id_text and persisted/runtime_applied/apply_deferred. If persisted=true, use that id for changes or retry reload; never create a duplicate after a runtime failure. |
 | `delete_rewrite_rule` | id | Delete a rewrite rule by its exact id_text decimal string, or a safe positive integer. Large JavaScript numbers are rejected to prevent deleting the wrong policy. Use list_rewrite_rules id_text or SELECT CAST(id AS TEXT) to obtain the original identifier. |
-| `get_rewrite_schema` |  | Returns the exact JSON schema and accepted enum values for creating or updating Rewrite Rules and Actions. |
+| `get_rewrite_schema` |  | Returns the rewrite policy and action schema, including live device support for HTTP script bodyBytes and URL/Query actions. Check device MIME settings separately. |
 | `list_modules` |  | Lists installed host-side UI Modules, active revisions, and enabled state. |
 | `get_module_package` | module_id, revision? | Fetches the complete manifest and ESM sources for an active or historical Module revision. |
 | `list_module_revisions` | module_id | Lists immutable Module revisions, hashes, and the active revision. |

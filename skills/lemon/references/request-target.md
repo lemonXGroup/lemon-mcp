@@ -20,7 +20,7 @@ HTTP redirect 默认307；支持301/302/303/307/308。307/308在客户端跟随�
 
 请求头脚本可返回 {url:"/v2/items",queryPolicy:"auto"}；只改 ctx.request.url 不生效。其他方向/阶段返回这些字段报错。真实3xx用原生 redirect。
 
-包含这三种动作的导出分享/DRM文档为schema6，云/本地恢复为7；旧客户端应拒绝。读取时仍接受较早格式中的 redirect，缺字段直接用默认值；url_rewrite/query_mod 要求分享至少6、备份至少7。MCP rule_json 是规则元数据字符串，groups_json 是数组字符串，action.config 仍是JSON字符串。不要把分享schema_version塞入本地rule元数据。
+包含这些动作时，导出分享与 DRM 文档至少使用 schema 6，云备份与本地恢复至少使用版本 7。若同时包含 HTTP 字节脚本，两个版本分别提升至 7 和 8。读取时仍接受较早格式中的 redirect，缺字段直接用默认值；url_rewrite/query_mod 要求分享至少6、备份至少7。MCP rule_json 是规则元数据字符串，groups_json 是数组字符串，action.config 仍是JSON字符串。不要把分享schema_version塞入本地rule元数据。
 
 匹配基于原始捕获URL，目标动作按顺序应用。真实重定向在其位置确定Location；建议放在目标修改后。验证保存读回、runtime_applied和新请求：核对实际原站收到的方法/body/URL及响应Location，不只看规则命中。
 

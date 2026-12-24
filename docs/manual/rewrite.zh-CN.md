@@ -110,6 +110,8 @@ export async function onRequest(ctx) {
 
 脚本使用原生 ESM handler，并返回符合契约的修改对象；不要直接返回 request、response 或 ctx。需要宿主网络调用时必须显式授权 `http` 权限并 await 受控的 `lemon:http`；不要把敏感信息输出到日志。
 
+需要处理二进制协议时，请在 HTTP 请求正文或响应正文的 JavaScript 动作中选择**字节**。明确设置 `phase="body"` 和 `body_mode="bytes"`，再到设备的 `rewrite.js_binary_mime_types` 中放行精确的二进制类型。缺少 Content-Type 时会跳过。脚本读取 `bodyBytes`，显式返回 `{ body: { bytes } }` 才会替换正文。 参见[脚本示例](scripts.zh-CN.md)。
+
 ## 保存、应用与验证
 
 完成编辑后按以下顺序验证：
@@ -182,7 +184,7 @@ export function onRequest(ctx) {
 
 仅修改 ctx.request.url 不会改变实际目标；url/queryPolicy 不用于请求体、响应或 WebSocket 阶段。需要真正 3xx 时选择原生 HTTP 重定向。
 
-新动作分享/DRM 文档使用 v6，云备份和本地恢复使用 v7；旧客户端应拒绝新文档。Web/MCP 使用前检查设备的 request_target_rewrite version 1 能力。规则仍按原始捕获 URL 匹配，URL/Query 动作按顺序修改目标。真实重定向在动作所在位置确定 Location，建议放在目标修改之后。
+URL、Query、HTTP 跳转动作的分享与 DRM 文档至少使用 v6，云备份和本地恢复至少使用 v7。若同时使用 HTTP 字节脚本，则分别提升至 v7、v8。旧客户端应拒绝无法识别的新版本。Web/MCP 使用前检查设备的 request_target_rewrite version 1 能力。规则仍按原始捕获 URL 匹配，URL/Query 动作按顺序修改目标。真实重定向在动作所在位置确定 Location，建议放在目标修改之后。
 
 目标改写继续受保护域名、拒绝、MITM 绕过、DNS/Hosts 和上游代理规则约束。H1/H2 沿用现有 MITM 初始原站连接与 TLS 协商，原站握手失败仍可能阻止进入重写；内部改写或本地 3xx 不向原站提交业务请求。
 

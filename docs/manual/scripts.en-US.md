@@ -82,9 +82,43 @@ export async function onResponse(ctx) {
 }
 ~~~
 
-Only the active direction is present: ctx.request or ctx.response. bodyText exists only when bytes are available and valid UTF-8. Empty object, null, or undefined means no change. HTTP header values are strings or null; null removes a header. HTTP bodies use `{body:{text:string}}`, not body.base64, ctx, or the complete request/response object. Returning status selects a local response; read the API for phase-specific semantics.
+Only the active direction is present. Without `body_mode`, available UTF-8 bodies expose `bodyText`. An empty object, null or undefined keeps the original message. In default mode, return `{body:{text:string}}` to replace text. Header values are strings or null for removal. Returning status selects a local response.
 
 Action scope=request/response and JS config.phase=header/body are separate dimensions. Bind a published script_id, for example decoded config `{"script_id":7,"phase":"body"}`, and encode it as the action.config JSON string.
+
+### Read and write HTTP bytes
+
+Use **Bytes** for a complete binary request or response. First check that `GET /api/rewrite/capabilities` advertises `http_script_binary_body` version 1. In MCP, use `get_rewrite_schema`. Limit the rule to your authorized host and path, select an HTTP **request body** or **response body** JavaScript action, and choose **Bytes**. The decoded action config below uses script ID 7. Send it as a JSON string in `action.config`.
+
+~~~json
+{"script_id":7,"phase":"body","body_mode":"bytes"}
+~~~
+
+For binary traffic, add the exact media type, such as `application/octet-stream` or `application/x-protobuf`, to **`rewrite.js_binary_mime_types` on the device**. This list starts empty. Wildcards do not grant binary access. Keep the text MIME allowlist nonempty. Declared text types still use that allowlist. An absent, invalid or conflicting Content-Type skips byte scripts. Importing a rule never changes the device list.
+
+Each handler sees one private `Uint8Array` in `bodyBytes`, even for valid UTF-8. Byte mode omits `bodyText` and `bodyBase64`. For this example, bind each direction separately and feed both handlers the sample `4C 01 00 FF 80`.
+
+~~~js
+export function onRequest({ request }) {
+  const b = request.bodyBytes
+  if (!(b instanceof Uint8Array) || b.length < 3 || b[0] !== 0x4c || b[1] !== 1) return {}
+  return { body: { bytes: b.subarray(2) } }
+}
+
+export function onResponse({ response }) {
+  const b = response.bodyBytes
+  if (response.status !== 200 || !(b instanceof Uint8Array) ||
+      b.length < 2 || b[0] !== 0x4c || b[1] !== 1) return {}
+  b[1] = 2
+  return { body: { bytes: b } }
+}
+~~~
+
+The upstream receives `00 FF 80` for the request. The client receives `4C 02 00 FF 80` for the response. Editing the array alone changes nothing. Return exactly one of `body.bytes` (a Uint8Array view), `body.base64` (canonical padded Base64) or `body.text` (UTF-8). For example, `return { body: { base64: "AP+A" } }` writes `00 FF 80`. An empty array or string clears the body. Omit `body` to keep it.
+
+Only ordinary headers may accompany the body. Set `Content-Type` if the format changes. Leave status, URL, content encoding and framing to Lemon. Invalid output discards the script's entire patch. No host permissions are needed for array access.
+
+The input follows HTTP content decoding. Do not decompress an HTTP gzip response twice. A gzip file sent without Content-Encoding remains a gzip file. Streaming, partial and multipart messages are skipped. A size, decoding or memory failure leaves the original payload intact. Check rewrite debug events, then compare the actual bytes at the receiving endpoint. Omit `body_mode` for existing text scripts. Header and WebSocket handlers keep their existing contracts.
 
 ## ESM package lifecycle
 
@@ -107,6 +141,6 @@ The [API reference](../reference/script-api.md) lists all 16 exports/properties.
 
 ## Limits and diagnosis
 
-Current App defaults are 32 MiB JS memory and 30,000 ms execution/response timeout through FFI. Standalone core defaults of 250/500 ms are not the App defaults. A device may retain customized settings; query get_rewrite_runtime_status. HTTP body defaults to 2 MiB, configurable to 8 MiB, subject to MIME, buffering, and memory budgets. Scheduled execution defaults to 10 seconds with a 60-second maximum.
+The App memory setting defaults to 32 MiB. iOS enforces a shared 8 MiB QuickJS ceiling. Execution and response timeouts default to 30,000 ms each. Check `get_rewrite_runtime_status` for saved settings. The HTTP body limit defaults to 2 MiB, configurable up to 8 MiB, subject to MIME, buffering and memory budgets. Scheduled execution defaults to 10 seconds with a 60-second maximum.
 
 Decodable compressed responses are decoded before body processing. WS message limits differ from HTTP body limits; see the complete API. Source verification of these documents is separate from running them on the current physical device.

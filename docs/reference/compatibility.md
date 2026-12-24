@@ -8,6 +8,7 @@ Distribution source reviewed on 2026-12-12: version 1.1.0 is maintained and rele
 | --- | --- | --- |
 | VPN start/stop, traffic summaries and exact detail, bodies, logs | Implemented | Tools available |
 | DNS Hosts, one-request Replay, scheduled task CRUD | Implemented | Tools available |
+| HTTP byte scripts | Requires `http_script_binary_body` v1, portable schema 7, recovery schema 8 | `get_rewrite_schema` checks support and `upsert_rewrite_rule` validates the [binding](rewrite-rules.md#http-script-bytes). Device MIME settings remain local. |
 | Local ESM revisions and remote script lifecycle | Implemented | Tools available |
 | UI Module package and lifecycle management | Implemented | Tools available; this does not expose every Module host capability as a standalone MCP tool |
 | Query conditions | Raw query field with five existing operators; AND with host/path/method | Forwarded unchanged; documented by get_rewrite_schema; no portable version bump, older clients reject query |
@@ -22,7 +23,7 @@ Distribution source reviewed on 2026-12-12: version 1.1.0 is maintained and rele
 | Phone directory listing | GET /api/files: one App Group directory | list_device_files: metadata only; offset/limit slice MCP output after device enumeration |
 | Select/create Mock files | POST /api/rewrite/mock-files/import and /api/rewrite/mock-files; mock_files capability version 1 | select_mock_file selects a phone App Group path; create_mock_file creates a new phone text file; UTF-8 maximum 2 MiB; no computer-file upload or system picker |
 | Exact policy identifiers | GET /api/rewrite adds id_text; updated parser accepts strict positive Int64 string rule.id; legacy numeric id remains | list documents id_text; upsert/delete accept exact decimal strings or safe positive integers, reject unsafe numbers; safe numeric updates retain numeric wire type for older phones |
-| Rewrite capability discovery | GET /api/rewrite/capabilities | No standalone MCP tool; upsert checks host wildcards, request-target actions and multipart capability when relevant |
+| Rewrite capability discovery | GET /api/rewrite/capabilities | No standalone MCP tool; get_rewrite_schema checks request-target and HTTP script byte support. Upsert also checks host wildcards and multipart support when needed. |
 | Global Rewrite, JS, MITM, or capture policy settings | App-managed | No general MCP settings write API |
 | First-use connection wizard and token dialog | Not part of current MCP implementation | Not implemented; environment token only |
 | Documentation resources, MCP prompts, server instructions | Not registered in current server | These files are available locally and through GitHub; clients must be directed to read them |
@@ -39,7 +40,7 @@ WebSocket rewriting applies to completed messages after HTTP/1 Upgrade, with sco
 
 For multipart, discover the device capability before use. A 404, missing field, or supported=false means this feature needs a device upgrade. Supported operations are set/replace/delete/append for ordinary request fields, with file parts preserved; compressed requests, multipart responses, nested multipart, file mutation, and large streaming edits are outside this feature.
 
-HTTP body scripts return body.text. body.base64, drop, injectBefore, and injectAfter belong to the WebSocket result contract and must not be used in an HTTP patch.
+Default HTTP body scripts return `body.text`. HTTP byte actions may return exactly one of `body.bytes`, `body.base64` and `body.text`. WebSocket retains `body.text` and `body.base64`. Only WebSocket may return `drop`, `injectBefore` or `injectAfter`.
 
 ## Authentication
 
@@ -48,6 +49,8 @@ The access token is a six-digit caller credential, including possible leading ze
 A secure dialog is a proposed enhancement, not current behavior. MCP form elicitation must not request access tokens; a future implementation must use an appropriate local secure input flow or URL mode, with capability checks and local configuration fallback. See the [official elicitation specification](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation).
 
 ## Evidence limits
+
+The 2026-12-24 HTTP byte changes are local source updates. Registered-tool tests use simulated API responses. They establish client-side validation and payload preservation only. Check installed tool and device capabilities before use.
 
 The 2026-12-12 distribution note updates current public repository ownership and tool metadata. Historical test counts, source hashes and Stack observations below remain scoped to their original dates; this note does not rerun or broaden that device evidence.
 

@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
-  "checkedAt": "2026-12-12",
+  "checkedAt": "2026-12-24",
   "package": {
     "name": "lemonmcp",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "sourceBaseline": {
     "kind": "local-source-with-doc-working-tree-changes",
@@ -43,6 +43,11 @@
       "appGitHead": "0f92eb9aac080487c5679238448b3f953dd45061",
       "kind": "committed-fix-with-device-log-snapshot-and-host-regression",
       "note": "Removes duplicate regular Host on HTTP/2 origin legs, including the HTTP/3 TCP fallback. Device logs were copied before device departure. User authorized release without post-fix physical-device acceptance; fresh internal TestFlight build 261114041112 is VALID / IN_BETA_TESTING."
+    },
+    "additionalHttpScriptBinaryBodyReview": {
+      "checkedAt": "2026-12-24",
+      "scope": "http-script-binary-body-v1-client-contract",
+      "note": "Client contract, bilingual examples, capability checks, rule readback and focused physical iPhone HTTP/1.1 and HTTP/2 traffic checks. No distribution change."
     }
   },
   "publicRepository": "https://github.com/lemonXGroup/lemon-mcp",
@@ -242,38 +247,54 @@
     {
       "document": "docs/manual/rewrite.en-US.md",
       "origin": "lemon_web/src/manual/rewrite.en-US.md",
-      "originSha256": "10c046fdf82eda2e59247a8f3f49e46b2c54297203d944bcc00b2e7ecd637a2e",
-      "review": "adapted-manual-with-identified-corrections; request-target-actions-reviewed-2026-11-14; matching-reviewed-2026-11-10; unrelated-sections-retain-prior-review",
+      "originSha256": "c5f0dbe64d2d1d6911b065af6774cae173dcd47cf07071791a5afd07537bb212",
+      "review": "adapted-manual-with-identified-corrections; request-target-actions-reviewed-2026-11-14; matching-reviewed-2026-11-10; unrelated-sections-retain-prior-review; http-script-bytes-2026-12-24",
       "deviceAcceptance": false,
       "requestTargetDeviceAcceptance": {
         "checkedAt": "2026-11-14",
         "scope": "synthetic H1/H2/H3 POST traffic, URL/Query transformations, 307 follow, original/adopted target recording; no full UI acceptance"
+      },
+      "httpScriptBinaryBodyDeviceAcceptance": {
+        "checkedAt": "2026-12-24",
+        "scope": "HTTP/1.1 and HTTP/2 client legs, 62 rewrites and one expected bypass each. Allowed text/plain carried non-UTF-8 bytes. Unlisted application/octet-stream passed through unchanged. No device H3, binary MIME allowlist change or full UI acceptance."
       }
     },
     {
       "document": "docs/manual/rewrite.zh-CN.md",
       "origin": "lemon_web/src/manual/rewrite.zh-CN.md",
-      "originSha256": "70d038e79a02369fbe9f75c023a79216148269321bd73c0ec6ede1b0a1b0b790",
-      "review": "adapted-manual-with-identified-corrections; request-target-actions-reviewed-2026-11-14; matching-reviewed-2026-11-10; unrelated-sections-retain-prior-review",
+      "originSha256": "13b2c6f33c6fb8937d44e12919edff84b334bfe7e4bb804a9d57c87059728379",
+      "review": "adapted-manual-with-identified-corrections; request-target-actions-reviewed-2026-11-14; matching-reviewed-2026-11-10; unrelated-sections-retain-prior-review; http-script-bytes-2026-12-24",
       "deviceAcceptance": false,
       "requestTargetDeviceAcceptance": {
         "checkedAt": "2026-11-14",
         "scope": "synthetic H1/H2/H3 POST traffic, URL/Query transformations, 307 follow, original/adopted target recording; no full UI acceptance"
+      },
+      "httpScriptBinaryBodyDeviceAcceptance": {
+        "checkedAt": "2026-12-24",
+        "scope": "HTTP/1.1 and HTTP/2 client legs, 62 rewrites and one expected bypass each. Allowed text/plain carried non-UTF-8 bytes. Unlisted application/octet-stream passed through unchanged. No device H3, binary MIME allowlist change or full UI acceptance."
       }
     },
     {
       "document": "docs/manual/scripts.en-US.md",
       "origin": "lemon_web/src/manual/scripts.en-US.md",
-      "originSha256": "421426433ae4686603f22dfc27cfe45cd357d97f3798ab68a3b1cd01ca10fdd4",
-      "review": "rewritten-from-current-template-and-runtime",
-      "deviceAcceptance": false
+      "originSha256": "3c4e24d9749a6eedfcbb775ec6a6645939c3c0530ae3d6b4062d71eaba0f63cb",
+      "review": "rewritten-from-current-template-and-runtime; http-script-bytes-2026-12-24",
+      "deviceAcceptance": false,
+      "httpScriptBinaryBodyDeviceAcceptance": {
+        "checkedAt": "2026-12-24",
+        "scope": "HTTP/1.1 and HTTP/2 client legs, 62 rewrites and one expected bypass each. Allowed text/plain carried non-UTF-8 bytes. Unlisted application/octet-stream passed through unchanged. No device H3, binary MIME allowlist change or full UI acceptance."
+      }
     },
     {
       "document": "docs/manual/scripts.zh-CN.md",
       "origin": "lemon_web/src/manual/scripts.zh-CN.md",
-      "originSha256": "b2772d4e0dcce6799644c9b8f1c935cc04f761e1be47e7d26fc6c7cf018b2a65",
-      "review": "rewritten-from-current-template-and-runtime",
-      "deviceAcceptance": false
+      "originSha256": "6e11080496b187c71f0cdac409df14bbd4c3ee8d7ba6cd11c69839fc6730499b",
+      "review": "rewritten-from-current-template-and-runtime; http-script-bytes-2026-12-24",
+      "deviceAcceptance": false,
+      "httpScriptBinaryBodyDeviceAcceptance": {
+        "checkedAt": "2026-12-24",
+        "scope": "HTTP/1.1 and HTTP/2 client legs, 62 rewrites and one expected bypass each. Allowed text/plain carried non-UTF-8 bytes. Unlisted application/octet-stream passed through unchanged. No device H3, binary MIME allowlist change or full UI acceptance."
+      }
     },
     {
       "document": "docs/manual/tun.en-US.md",
@@ -311,9 +332,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemon_ios/Lemon/Service/WebControl/WebRouters/RewriteRouter.swift",
-      "sha256": "0a8999049b302d395fde5ac27d19cb2a9a807b6b001f84c5a5ec01f02e1f2bc6",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "6575ab0e7142f6d0780ddb2fba3969f4368241210d371117ef0cfb0b8137fe2c",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -345,21 +366,23 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemon_ios/InternalModules/Shared/Config/LemonCoreRuntimeConfig.swift",
-      "sha256": "ce03e8cea6596be26eb2f13c1c9277bee6f904cd7b2e5c72d6c872a52b6e2f21"
+      "sha256": "43b88f71dcbd2c7b5c9f064ce8dad1c9b8273eb1e072c715006c0a159ab1e2da",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
       "path": "lemonCore/core/src/rewrite/js_engine.rs",
-      "sha256": "de49d412bc6c151a0ee1cc1e061b37a4b7456b6272f15451947d66714e5ebfd6",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "73af9310c9a92f30402ea89bbed005cae2cbcca064080841dbb8536a9e8a143a",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
       "path": "lemonCore/core/src/rewrite/json_engine.rs",
-      "sha256": "a7f27dc5e9864453ddb46174af152399b7430e11773563260389945c3cae9ac1",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "8fb81abe8dcfd635f37a8b92115788df2049b2b9225e2bb7708c635090ddce40",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -391,9 +414,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemonCore/ffi/src/lifecycle/rewrite.rs",
-      "sha256": "7d060ea0b63b67405a65b6a9137c1060f80b63024aa33ab4d0c72aa8447c8810",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "bf66a05c7a89406af7f092a4a7e4161c951a845865bac520a821ba33b30a13e9",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -403,7 +426,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemonCore/middlewares/src/response_body.rs",
-      "sha256": "b19df55503ad445227aee886cc14422c8ddcd60ae73419a8acafe57f9a9d9c34"
+      "sha256": "66e1121ae06429df0c089944fc21abfff25f249d05331c1b4e2d5ee75df3eba6",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -413,7 +438,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemonCore/middlewares/src/http3/semantics.rs",
-      "sha256": "c07f9f894d753ce2aee44dfb0b37a6bafc187513508e1eaf6d37fbf8a5a3f0ce"
+      "sha256": "09ef402813cf71382779bc81317dc9374a652d2736ae77e04a01205dc906f7b8",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -452,9 +479,9 @@
     {
       "scope": "public-mcp",
       "path": "src/tools.ts",
-      "sha256": "de30cc72c1ad521785786b5a75c0a6e5b8b2812e0b95bd32d433389e7fc04f7b",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-contract-and-capability-preflight"
+      "sha256": "08c276caf821ed29d1d8a7cff5ce0ef3e74d17956ca943d3bc2d4d219c3d7ee8",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-client-contract"
     },
     {
       "scope": "public-mcp",
@@ -580,9 +607,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemon_ios/Lemon/Service/Rewrite/RewriteRuleStore+Import.swift",
-      "sha256": "9e5f0621727bfa2fff1c5dd8c57fca8c0c3f621c4a64ad37b5c94867cada5575",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "ea1ba55fa2dc5f86d0a8a1995967a47fc5be2267cea115dec91ed5dd39914c54",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -790,9 +817,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemonCore/middlewares/src/h2_codec/codec.rs",
-      "sha256": "08aae698693be750606da609476efe3109b5ed00c37c7543f673150db5f2c56b",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "765de578460972ec2dc39d59ea2c4ee3d4d909ddca4ef734a38fc2eeabeac8c8",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -825,9 +852,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemonCore/middlewares/src/http_codec/codec.rs",
-      "sha256": "0dc09bd3dfb40611e0f668a935f7ee10bbf93fd480eb1a0129297f5cdf81dac2",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "52e4fb0e35a7d44efca2baca3ed5fd939d8a3dd703cc9fe8129dd062164f7134",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -846,9 +873,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemon_ios/Lemon/Service/Rewrite/Models/RewriteActionParameters.swift",
-      "sha256": "8fbb1b4a79a5d21c37b066f5e64f1369fc7ad7270002d53a62b51aaa4745e5ed",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "b872d0c2cec321907034586d0202b6a2853c3231acdcfa167de80069e7e83d52",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -860,9 +887,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemon_ios/LemonTests/RewriteActionParametersTests.swift",
-      "sha256": "4a998c1502923026ed5effcbb9beca09738ad32afa92f8f1fa243c7763659215",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "06859ebd13d35b598a01450e4899baf3d0faf0a102f628edd0c6613f9faebac2",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -874,9 +901,9 @@
     {
       "scope": "app-monorepo-provenance",
       "path": "lemon_ios/LemonTests/RewriteRuleStoreValidationTests.swift",
-      "sha256": "abcd8cbd0cbe46ce99e0be68ef9493b2bcb49dfc65f47ed91d36bef551987526",
-      "reviewedAt": "2026-11-14",
-      "reviewScope": "request-target-actions-defaults-protocol-routing-recording-and-focused-stack-acceptance"
+      "sha256": "c2947d47d9879df03c3d566b8c0289ae8ca1617ad09b0836e0fd5fa43c2c43c2",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     },
     {
       "scope": "app-monorepo-provenance",
@@ -1247,28 +1274,77 @@
       "scope": "app-monorepo-mitm-incremental-provenance",
       "path": "lemon_ios/Lemon/Service/MITM/MitmAutoBypassState.swift",
       "sha256": "c1801beda57206e24f987640da165fccda94a937ca73e66ec89a4c2b7274008c"
+    },
+    {
+      "scope": "public-mcp",
+      "path": "src/httpScriptBody.ts",
+      "sha256": "9efcb1130be81d6fff2ed5f348ee864543ede8f1fecf28af86778e7e9332c079",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-client-contract"
+    },
+    {
+      "scope": "public-mcp",
+      "path": "src/rewriteMutation.ts",
+      "sha256": "5055929b54a16dc5c31de5461fdbf9b346edff303d7982d6d8feba8ef82d6cb6",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-client-contract"
+    },
+    {
+      "scope": "public-mcp",
+      "path": "test/httpScriptBody.test.cjs",
+      "sha256": "2dd000d70e4d0e4be42dccbaa6f552a39671b13ca3e76642cda180dec302a60a",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-client-contract"
+    },
+    {
+      "scope": "app-monorepo-provenance",
+      "path": "lemonCore/core/src/body_policy.rs",
+      "sha256": "f0ae2d71228f30289f79830ce20987ffaada26e79a9a6d0674aca92e23856fec",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
+    },
+    {
+      "scope": "app-monorepo-provenance",
+      "path": "lemonCore/middlewares/src/binary_body_tests.rs",
+      "sha256": "42c9a6c4b9ad31d3db210c9f281a7e4efffd2f00cd0ed2bab8200852c84a0ed3",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
+    },
+    {
+      "scope": "app-monorepo-provenance",
+      "path": "lemonCore/docs/rewrite_js_scripting_guide.md",
+      "sha256": "806e51289927ca04f4e1bc45cab08e3f6c585f26dc63360177572c871b38c679",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
+    },
+    {
+      "scope": "app-monorepo-provenance",
+      "path": "lemonCore/docs/rewrite_js_scripting_guide_zh-CN.md",
+      "sha256": "4be0139c82f6db5a80357752242ae2a3d7faf6f098ac1dbfab1a00d003713a89",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "http-script-binary-body-v1-focused-runtime-review"
     }
   ],
   "documentFiles": [
     {
       "path": "README.md",
-      "sha256": "41b486fc83652d271b8515bc2330893a39a5680ed7823b4a502c7a040886afd0"
+      "sha256": "191c9b7071fe28a7bcf96d95753df205dac481a0a42c93467e990c19d64ada68"
     },
     {
       "path": "README.zh-CN.md",
-      "sha256": "a7e6391a472da38c9d05d7228b83d8717924099f78b03915418002ace5d529a7"
+      "sha256": "8340891f1a68163d472de6261ba18edc059ec42d15bf4c79d5c070276d6f06f5"
     },
     {
       "path": "docs/AI_GUIDE.md",
-      "sha256": "8ade3903eaa5d0c292e8edcf7ab2127b2fbdb6a24beaad7bb8d653a3cb81c3ca"
+      "sha256": "2531f62c0cb241c1f5b549cbce7806601de6b9f5bfd415a3af453ebfcc334204"
     },
     {
       "path": "docs/AI_GUIDE.zh-CN.md",
-      "sha256": "dd613474321d996ffcdd0ee1440818e3aef0e236e976b255b199bfbf855e59ac"
+      "sha256": "2673e14f0b12547e03d3d864ff53cf01d97b38b191885cd809fdad9c6ea65596"
     },
     {
       "path": "docs/README.md",
-      "sha256": "9b80e4390f311cdf1cc4f27224ab27904d32b095e8259db74af91773f4c0922c"
+      "sha256": "cf232281c9c7c214be82bf6014cabfdc3a01d282788e2e8bdc274e14545dfb27"
     },
     {
       "path": "docs/manual/ai-helper.en-US.md",
@@ -1376,19 +1452,19 @@
     },
     {
       "path": "docs/manual/rewrite.en-US.md",
-      "sha256": "10d24394b75b53d506ce39cdea029717018267f99aad855bdc8fb1050ce417bb"
+      "sha256": "7066f9f7386457dcae1814611c76b37e1b5819a1a79eb9c6b136d01e1bd9a1f9"
     },
     {
       "path": "docs/manual/rewrite.zh-CN.md",
-      "sha256": "bfa1e8d1d32d64ad7ad79f1bdd0a4b00d3732e81f6b9028d3fbc4079ac67c22f"
+      "sha256": "eb38f232f9430148264f53e543bb2841451f9e6b423251f41eec0eec29f40160"
     },
     {
       "path": "docs/manual/scripts.en-US.md",
-      "sha256": "add6d986be6b686fa885868f3cc4808bef55914ee77c9965abfe3234e8d968df"
+      "sha256": "5407ab583196bdea26c0f250d210ae870e2421b9aeb505b71a4c2f738cce417c"
     },
     {
       "path": "docs/manual/scripts.zh-CN.md",
-      "sha256": "16c0204c2151691c2e4079496bc001dba0aff0aa4dec4321884f2621240d01ed"
+      "sha256": "0e499fc1d34dd49ba20056a9f23c9cd61972e17e072e3643af3e1151d1c9f0c6"
     },
     {
       "path": "docs/manual/tun.en-US.md",
@@ -1400,7 +1476,7 @@
     },
     {
       "path": "docs/reference/compatibility.md",
-      "sha256": "a7f2fd87279d00eda17e6d628ff96cd16b2ac31e476c27e7cd5e51acd9d57d00"
+      "sha256": "b68a7a80f0d1b4df46c5eb159514ac41528ac398ed698858bbaefb63f868599b"
     },
     {
       "path": "docs/reference/remote-scripts.md",
@@ -1408,31 +1484,31 @@
     },
     {
       "path": "docs/reference/rewrite-rules.md",
-      "sha256": "b36cf707b78d843c7e4dd51694a784f8c8071bdf80803c7bdc93a54f19879171"
+      "sha256": "2cb64f04694caeda964f675f82f36b57988ee70978ba3aa910e795a080147ca3"
     },
     {
       "path": "docs/reference/script-api.md",
-      "sha256": "e43bd77f4be793a31ccbcd8feaf313a81a3ab462301c62fa2cf07d87f3173c3f"
+      "sha256": "83b4fd56c1ec547474621fa27cb5603ad39a4e82486b9cef752f3f88d8465239"
     },
     {
       "path": "docs/reference/script-api.zh-CN.md",
-      "sha256": "4112e9d5c3d0ea14e6acc1cc4036884c5198d5462a0750cfb7d67e5407d78aa6"
+      "sha256": "6cd77209f04eafe0092bff4cdd359cd8c96ec6bac21955e6da473c7a83a0f637"
     },
     {
       "path": "docs/reference/tools.md",
-      "sha256": "267daf512e3b484f1d710df355df4f02431a23cb881199cac0964a3a2a1843c6"
+      "sha256": "8c0ca722560ebfb4be800a88243ffe80f11898ea76fd674946a66ab3464ee0ae"
     },
     {
       "path": "docs/reference/tools.schema.json",
-      "sha256": "662ea1055ba99ef23649d01eb41d6540871f5798b496eca186b20af60db5c818"
+      "sha256": "37bdbaad15a0e6930944d7bd32ed6b32e70f0e7091e250e60fe456cf880749b4"
     },
     {
       "path": "docs/verification.md",
-      "sha256": "111057197e0746405d91ee4a4f3fbb4d785512974f2f97faf42b58ac6e26885c"
+      "sha256": "42721ac4d7dc72a8f5938524e6a4c3d9ee1368494cef2a18bf6bba399ba393d7"
     },
     {
       "path": "llms.txt",
-      "sha256": "6a2f832e20eb1479e76e9e252dc635c7c2383803564ef2c681a98185488afc65"
+      "sha256": "3ab4f291a86109d6ae0c3cc4ef4905ccfc36a5747d4985548a6b02aed9619e5c"
     },
     {
       "path": "skills/lemon/SKILL.md",
@@ -1452,7 +1528,7 @@
     },
     {
       "path": "skills/lemon/references/http-api.md",
-      "sha256": "0a9408e56223e60e80de8fe5b979547ad54c0e11f2749eee07585f90da6c0a77"
+      "sha256": "60101519ba253a257fc34cfdb940d2ee4d4aab7782bd05b5b1533b7673d47e59"
     },
     {
       "path": "skills/lemon/references/replay-workspace.md",
@@ -1476,11 +1552,11 @@
     },
     {
       "path": "docs/reference/request-target.md",
-      "sha256": "cb7788ede6f58b46a7db21ba390b50e6f00185bfda8bb45bfe3e59c61cbebdd0"
+      "sha256": "334dcbe7fedd73cd2619d555e2b014f55349f46f32bd4fd374b0f32186947c69"
     },
     {
       "path": "skills/lemon/references/request-target.md",
-      "sha256": "237a877bbf597642d664ba14ff1a07de0631f7602a34cc2d08ab191303d8d109"
+      "sha256": "80eacc76df8002d2ac00796572585522f2ca9f4484b74ed41edbc2f23ccfb02b"
     }
   ],
   "validation": {
@@ -1688,6 +1764,23 @@
         "newArchive": true,
         "physicalDeviceAcceptance": false
       }
+    },
+    "httpScriptBinaryBody": {
+      "checkedAt": "2026-12-24",
+      "node": "24.1.0",
+      "npmTestPassed": 141,
+      "generatedToolReferenceCheck": "passed",
+      "registeredTools": 77,
+      "registeredResources": 2,
+      "checkedExamples": [
+        "docs/manual/scripts.en-US.md",
+        "docs/manual/scripts.zh-CN.md",
+        "docs/reference/script-api.md",
+        "docs/reference/script-api.zh-CN.md"
+      ],
+      "evidence": "Node ESM examples, mocked WebControl compatibility cases, and registered tools connected to a signed iPhone build",
+      "physicalDeviceAcceptance": true,
+      "physicalDeviceScope": "HTTP/1.1 and HTTP/2 client legs, 62 rewrites and one expected bypass each. Allowed text/plain carried non-UTF-8 bytes. Unlisted application/octet-stream passed through unchanged. No device H3, binary MIME allowlist change or full UI acceptance."
     }
   },
   "officialReferences": [
