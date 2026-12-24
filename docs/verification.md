@@ -10,8 +10,8 @@ This collection follows the implementation, with explicitly different evidence l
 | --- | --- | --- |
 | tools.md / tools.schema.json | 历史核对时从 src/tools.ts 实际注册项生成，70 tools，最新工具数见 HTTP 字节脚本增量；逐项 JSON schema 与构建产物注册结果完全一致 | 不是所有工具的设备 E2E；schema 的存在不证明底层设备能力可用 |
 | AI_GUIDE 中英文 | 核对 index.ts、discovery.ts、apiClient.ts、resources.ts 与 App 认证路由；明确局域网、Listening、口令、重启及失败判定 | 当前没有连接向导、安全弹窗、文档 resources/prompts；指南不会自动加载 |
-| reference/script-api 中英文 | 按 App 默认模板、公共 API catalog、QuickJS 引擎、FFI、scheduler 与协议处理源码重写；区分同步/异步、HTTP/WS/定时契约 | 示例通过 JavaScript 语法和 JSON 结构检查；未执行 QuickJS 或真机脚本 |
-| reference/rewrite-rules.md | 核对 App WebControl 输入约束、核心加载/动作模型、Query、Host 通配、表达式、JSON Path、multipart 与 WS 能力 | 保存、运行时接纳和实际流量改写仍需分别验证 |
+| reference/script-api 中英文 | 按 App 默认模板、公共 API catalog、QuickJS 引擎、FFI、scheduler 与协议处理源码重写，区分同步/异步、HTTP/WS/定时契约 | HTTP 字节脚本的真机验证范围见下方 1.3.0 和 1.2.0 记录，其他示例仅做语法和结构检查 |
+| reference/rewrite-rules.md | 核对 App WebControl 输入约束、核心加载/动作模型、Query、Host 通配、表达式、JSON Path、multipart 与 WS 能力 | 仅下方逐项记录的场景已验证保存、运行时接纳或实际流量改写 |
 | reference/remote-scripts.md | 核对公开工具和 App 普通远程脚本 prepare/create/configure/refresh/copy 链路 | 未进行本次远程下载、设备写入或自动更新验收 |
 | reference/compatibility.md | 对比公开与内部 MCP 源码、App 路由，列出已实现与尚未接入的能力 | 不是设备版本协商的替代品 |
 | skills/lemon（入口、参考与 HTTP 助手） | 核对 App 当前 WebControl 路由、认证 Gate、Replay/定时任务/模块/上传模型；通过 13 项 loopback HTTP 测试及 Skill 格式验证 | 未连接手机；未验证全部 App 操作、系统权限或真机脚本效果；隐藏输入仅供可交互的本地终端 |
@@ -19,6 +19,24 @@ This collection follows the implementation, with explicitly different evidence l
 | 其他 manual 章节 | 整理自已有双语用户手册，修正已发现的认证、旧脚本示例、重写动作、协议边界和独立链接问题 | 未逐页逐项审计所有 App UI、Module renderer、CLI 跨平台行为及全部文字；不能标为全量实现验收 |
 
 The machine-readable manifest records adapted chapter origins, source hashes, and review scope. Source paths identify private App implementation provenance; readers do not need those files to use this public manual.
+
+## 2026-12-24 动作 MIME · LemonMCP 1.3.0 / Per-action MIME
+
+`get_rewrite_schema` 独立报告 `http_script_scoped_mime` v1。请求和响应动作可分别配置精确类型。接收者随规则导入，无需再确认 MIME。使用 `bytes` 继承设备名单时省略类型字段。示例见[脚本 API](reference/script-api.zh-CN.md#读写-http-二进制正文)。
+
+The registered tools check both byte and action-specific MIME support. The [binding reference](reference/rewrite-rules.md#http-script-bytes) shows the config string, exact client version field and legacy disable-only path.
+
+| 核对项 / Check | 证据 / Evidence |
+| --- | --- |
+| 本地候选 / Candidate | `npm test` passed 154 tests on Node.js 24.1.0. The generated reference matched 77 tools and 2 resources. |
+| 接口 / WebControl | Mocked device responses covered per-binding normalization, exact IDs, 64/65 entries, 128/129 byte types, disabled groups, old devices, mixed local actions, and toggle-only disable. |
+| 双语示例 / Examples | Both manuals and both API guides ran as Node ESM. With input `4C 01 00 FF 80`, request output was `00 FF 80` and response output was `4C 02 00 FF 80`. The capability and action JSON examples parsed successfully. |
+
+**真机验证**。本地构建的 1.3.0 通过 `get_rewrite_schema` 检查能力，用 `upsert_rewrite_script` 和 `upsert_rewrite_rule` 写入临时脚本和规则。设备全局 `js_binary_mime_types` 始终为空。请求和响应的 `bytes_scoped` 清单分别规范化、去重后都只包含 `application/octet-stream` 和 `application/x-protobuf`。WebControl 拒绝了未声明版本的旧式 PUT，回读确认两个动作均保留原模式。
+
+手机侧 HTTP/1.1 和 HTTP/2 各 10 次，均转发至本地 HTTP/1.1 原站。每组 9 次双向改写、1 次未列入的 `application/msgpack` 原样透传。覆盖含参数的 Content-Type、`body.bytes`、`body.base64` 以及 5 B、1 KiB、64 KiB、256 KiB 正文。原站收到的 20 个请求和 WKWebView 读到的 20 个响应均逐字节符合预期。临时脚本和规则已删除，VPN 恢复原状态。本轮未验证线上分享码或真机 HTTP/3。
+
+**Physical iPhone check.** The local 1.3.0 tools created temporary bindings with an empty device MIME list. Both directions retained the two normalized types after WebControl rejected a legacy PUT without a capability version. Each client protocol (HTTP/1.1 and HTTP/2) exercised nine rewrites and one unchanged MsgPack exchange against a local HTTP/1.1 origin. Cases covered a parameterized Content-Type, byte and Base64 output, and payloads of 5 B, 1 KiB, 64 KiB and 256 KiB. All 20 requests at the origin and all 20 WKWebView responses matched byte for byte. Cleanup removed the test script and rule and restored the VPN state. Online share codes and on-device HTTP/3 were outside this check.
 
 ## 2026-12-24 HTTP 字节脚本 · LemonMCP 1.2.0 / HTTP byte actions
 

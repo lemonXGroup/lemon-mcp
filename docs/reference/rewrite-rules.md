@@ -174,7 +174,7 @@ Every action requires enabled, scope, action, config as a JSON string, and order
 | url_rewrite | target, query_policy | Internal URL rewrite, preserving method/body |
 | query_mod | operations | Ordered query set/append/remove/clear |
 | redirect | target, query_policy, status | Local HTTP 3xx + Location, default 307 |
-| js | script_id, phase, optional body_mode | Invoke a stored ESM script; phase is header/body for HTTP |
+| js | script_id, phase, optional body_mode and body_mime_types | Invoke a stored ESM script; phase is header/body for HTTP |
 
 These JSON examples show **decoded configs**. Apply JSON.stringify before placing one in action.config.
 
@@ -260,29 +260,48 @@ Use the real script id returned by publication. Choose header or body explicitly
 
 ### HTTP script bytes
 
-Check `get_rewrite_schema` and require the following feature from `GET /api/rewrite/capabilities`. The response can contain other independent capabilities.
+Check `get_rewrite_schema` for live support before constructing an HTTP byte binding. In direct WebControl calls use `GET /api/rewrite/capabilities`. Both byte modes require the first capability. Action-specific types also require the second.
 
 ```json
-{"http_script_binary_body":{"supported":true,"version":1,"modes":["bytes"],"scopes":["request","response"],"input":"bodyBytes","outputs":["bytes","base64","text"],"portable_schema_version":7}}
+{
+  "http_script_binary_body": {
+    "supported": true, "version": 1, "modes": ["bytes"],
+    "scopes": ["request", "response"], "input": "bodyBytes",
+    "outputs": ["bytes", "base64", "text"], "portable_schema_version": 7
+  },
+  "http_script_scoped_mime": {
+    "supported": true, "version": 1, "modes": ["bytes_scoped"],
+    "scopes": ["request", "response"], "field": "body_mime_types",
+    "max_types": 64, "max_type_bytes": 128, "portable_schema_version": 8
+  }
+}
 ```
 
-Bind an existing package to an HTTP request or response. Use its actual ID and preserve the config as a JSON **string**. A response action looks like this.
+Bind an existing package using its real script ID. Each action carries a JSON **string** in `config`. This example matches only Protobuf responses.
 
 ```json
-{"enabled":true,"scope":"response","action":"js","config":"{\"script_id\":7,\"phase\":\"body\",\"body_mode\":\"bytes\"}","order":0}
+{"enabled":true,"scope":"response","action":"js","config":"{\"script_id\":7,\"phase\":\"body\",\"body_mode\":\"bytes_scoped\",\"body_mime_types\":[\"application/x-protobuf\"]}","order":0}
 ```
 
-The mode belongs to the action. The same ESM package can serve both legacy and byte actions. Omit `body_mode` for the existing text contract. Byte mode requires an explicit `phase="body"`. Header phases, WebSocket scopes, unknown modes and incompatible combinations are rejected. See the [byte handler example](script-api.md#read-and-write-http-bytes).
+| Input | Settings in the config string | Matching |
+| --- | --- | --- |
+| Text | Omit both `body_mode` and `body_mime_types` | Existing text behavior |
+| Bytes using device settings | `phase="body"`, `body_mode="bytes"`, omit the list | Binary types follow `rewrite.js_binary_mime_types` on the device |
+| Bytes using an action list | `phase="body"`, `body_mode="bytes_scoped"`, `body_mime_types` required | Only the listed types, even if another action or the device allows more |
 
-Keep the device text allowlist nonempty and allow the exact binary media type in `rewrite.js_binary_mime_types` on the device. This list starts empty. Missing Content-Type skips byte processing. Neither a rule import nor a successful save grants MIME access.
+Both byte modes require an HTTP request or response body and a nonempty device text allowlist. Text media types also have to match that allowlist. A missing, malformed or conflicting original Content-Type skips byte actions. Header changes by earlier actions cannot widen the scope. See the [byte handler example](script-api.md#read-and-write-http-bytes).
 
-`upsert_rewrite_rule` checks the complete capability for any byte binding, even in disabled actions or groups. A missing, incomplete or unreachable capability blocks full writes. In that case you may disable an existing policy with byte bindings by sending the original full groups, its exact ID and `enabled:false`. The tool sends and reports `enabled_only:true`. Only the switch changes. Keep edits and remote script updates out of this request. On capable devices the normal full-save path preserves edits to disabled policies.
+Specify 1–64 exact media types per action before deduplication. Entries have at most 128 ASCII bytes after trimming. They are lowercased, sorted and deduplicated. Null, empty lists, parameters, wildcards, multipart, gRPC and streaming types are rejected. A list never changes the device binary settings. Separate bindings of the same script keep independent scopes and execution order.
+
+`upsert_rewrite_rule` checks every byte binding, including disabled actions and groups. If a required capability is missing, incomplete or unreachable, disable an existing policy using the original groups, its exact ID and `enabled:false` without remote script changes. The tool sends and reports `enabled_only:true`, preserving all other stored data. On capable devices normal full saves also work for disabled policies.
+
+For direct WebControl writes, include `http_script_scoped_mime_version: 1` beside `rule` and `groups` for scoped actions and when replacing or enabling a stored rule with scoped actions. A client that omits this field cannot overwrite existing custom MIME settings. A PUT with `enabled_only:true` and `rule.enabled:false` can still disable a policy. MCP supplies the version automatically. Never put it in the action config or rule metadata.
 
 ## Portable versions and local writes
 
-HTTP byte bindings require portable and protected documents v7 and cloud/local recovery v8, including mixed rules. Keep ESM package version 1. Earlier document versions must reject body_mode. Rules without byte bindings retain their minimum format.
+Earlier documents with inherited byte actions use portable / protected v7 and backup v8. Action-specific types use portable / protected v8 and backup v9. When sharing from Lemon, authors specify exact types for each inherited byte action on the shared copy, including disabled ones. Imports and later updates keep these declarations on each action. Backups can preserve both modes together. The ESM package stays at version 1.
 
-New URL/Query/HTTP redirect actions select portable schema_version=6 and cloud/local recovery version 7, taking precedence over older requirements. See the [complete request-target contract](request-target.md). Byte-aware importers accept portable 2–7 and backup 3–8. Existing redirect data is read directly with default status=307/query_policy=auto; url_rewrite and query_mod require at least portable 6/backup 7.
+New URL/Query/HTTP redirect actions select portable schema_version=6 and cloud/local recovery version 7, taking precedence over older requirements. See the [complete request-target contract](request-target.md). Clients with action-specific MIME support accept portable 2–8 and backup 3–9. Existing redirect data is read directly with default status=307/query_policy=auto; url_rewrite and query_mod require at least portable 6/backup 7.
 
 Portable ordinary rules use schema_version=2; expression data needs version 3; multipart needs version 4; any non-regex host * or ? condition selects version 5, including inactive conditions. Host wildcard requirements take precedence when combined with multipart or expression data. Cloud backup and local recovery use a separate version sequence: host wildcards select version 6; ordinary/expression/multipart backups retain 3/4/5. MCP upsert arguments are a local WebControl payload, not a portable export envelope: do not add schema_version to rule_json merely because an exported rule has one.
 

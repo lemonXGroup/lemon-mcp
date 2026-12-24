@@ -127,13 +127,17 @@ export async function onResponse(ctx) {
 
 ### 读写 HTTP 二进制正文
 
-处理完整的二进制请求或响应时，先确认 `GET /api/rewrite/capabilities` 声明支持 `http_script_binary_body` 第 1 版。使用 MCP 时可调用 `get_rewrite_schema`。把规则限定到获授权的主机与路径，选择 JavaScript 动作，阶段设为 **请求正文** 或 **响应正文**，再选择 **字节**。以下是脚本 ID 为 7 时的配置，写入 `action.config` 时要序列化为 JSON 字符串。
+处理完整的二进制请求或响应时，先确认 `GET /api/rewrite/capabilities` 声明支持 `http_script_binary_body` 和 `http_script_scoped_mime` 第 1 版。使用 MCP 时可调用 `get_rewrite_schema`。把规则限定到获授权的主机与路径，选择 JavaScript 动作，阶段设为 **请求正文** 或 **响应正文**，再选择 **字节**。以下是脚本 ID 为 7 时的配置，写入 `action.config` 时要序列化为 JSON 字符串。
 
 ```json
-{"script_id":7,"phase":"body","body_mode":"bytes"}
+{"script_id":7,"phase":"body","body_mode":"bytes_scoped","body_mime_types":["application/octet-stream","application/x-protobuf"]}
 ```
 
-处理二进制类型前，请在**设备的 `rewrite.js_binary_mime_types` 设置**中加入精确类型，例如 `application/octet-stream` 或 `application/x-protobuf`。该列表默认留空，不接受通配符。请保留非空的文本 MIME 白名单，明确声明的文本类型仍按该白名单匹配。缺少 Content-Type、类型无效或互相冲突时，字节脚本会跳过。导入规则不会修改设备名单。
+为动作选择**自定义**后，只处理清单中的精确类型。上例即使设备二进制名单为空也能处理 `application/octet-stream` 和 `application/x-protobuf`，即使设备放行 PDF 也会跳过 `application/pdf`。匹配使用原始 Content-Type。缺少该头、类型无效或头值冲突时跳过字节脚本。
+
+每个动作可指定 1–64 项，每项去除首尾空白后最多 128 个 ASCII 字节。保存时会转成小写、排序并去重。不要填写参数、通配符、流式类型、multipart 或 gRPC。多个动作可以声明相同类型，所有匹配动作仍按原顺序执行。
+
+如需继承设备的 `rewrite.js_binary_mime_types` 二进制名单，请使用 `{"script_id":7,"phase":"body","body_mode":"bytes"}`，只要求 `http_script_binary_body` 第 1 版。该名单默认留空。两种模式都要求设备文本白名单非空，处理文本类型时还要符合该白名单。分享时，作者为继承全局配置的字节动作补齐分享副本需要的类型。接收者按原流程导入即可，无需额外确认或修改设备配置。
 
 每次调用只提供当前方向的 `bodyBytes`，它是一份独立可写的 `Uint8Array`。即使内容恰好是合法 UTF-8，也不提供 `bodyText` 或 `bodyBase64`。下例分别绑定两个方向，单独向每个处理函数输入 `4C 01 00 FF 80`。
 

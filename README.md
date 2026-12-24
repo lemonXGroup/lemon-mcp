@@ -259,7 +259,7 @@ Read the [remote script lifecycle](docs/reference/remote-scripts.md) before usin
 For updates, copy `id_text` into `rule.id` and omit read-only fields. Unsafe JavaScript numeric ids are rejected; see [exact policy identifiers](docs/reference/rewrite-rules.md#exact-policy-identifiers).
 - `get_rewrite_schema`: return the current rule, action, and package schema.
 
-Check `get_rewrite_schema` for `http_script_binary_body` version 1 before binding an HTTP byte script. Use `phase="body"` with `body_mode="bytes"`. Allow the exact binary MIME type in `rewrite.js_binary_mime_types` on the device. Read `bodyBytes` and return `{ body: { bytes } }` to replace the decoded body. See [HTTP script bytes](docs/reference/rewrite-rules.md#http-script-bytes).
+Before binding HTTP script bytes, check `get_rewrite_schema`. For an action that travels with its rule, require `http_script_binary_body` and `http_script_scoped_mime` v1. Set `phase="body"`, `body_mode="bytes_scoped"` and `body_mime_types=["application/octet-stream"]` inside the action’s JSON config. Each request or response action uses its own exact list. Importing it leaves device settings unchanged. To inherit `rewrite.js_binary_mime_types`, use `body_mode="bytes"` without a list. Omit both fields for text. Read `bodyBytes` and return `{ body: { bytes } }` to replace the decoded body. If support cannot be verified, only disabling an existing byte rule is available.
 
 Conditions inside one MatchGroup use AND. Matching groups use OR. The exact
 accepted fields and action values are returned by `get_rewrite_schema` and

@@ -230,7 +230,7 @@ validate_rewrite_script_package，发布后分别检查持久化结果和 runtim
 更新时将 id_text 原始字符串放入 rule.id，并移除只读字段；不安全的 JavaScript 数字 id 会被拒绝。参见[精确规则标识符](docs/reference/rewrite-rules.md#exact-policy-identifiers)。
 - get_rewrite_schema：返回当前规则、action 和脚本包 schema。
 
-绑定 HTTP 字节脚本前，用 `get_rewrite_schema` 确认设备支持 `http_script_binary_body` 第 1 版。设置 `phase="body"` 和 `body_mode="bytes"`，在设备的 `rewrite.js_binary_mime_types` 中放行精确的二进制类型。读取 `bodyBytes` 并返回 `{ body: { bytes } }` 可替换解码后的正文。 参见[双向示例](docs/reference/script-api.zh-CN.md#读写-http-二进制正文)。
+绑定 HTTP 字节脚本前，使用 `get_rewrite_schema` 检查设备能力。若要让类型随规则分享，请确认设备支持 `http_script_binary_body` 和 `http_script_scoped_mime` 第 1 版。在动作配置中设置 `phase="body"`、`body_mode="bytes_scoped"` 和 `body_mime_types=["application/octet-stream"]`。请求和响应动作各自匹配自己的精确清单。导入规则无需额外确认或修改设备配置。如需继承全局 `rewrite.js_binary_mime_types`，使用 `body_mode="bytes"` 并省略清单。文本模式省略这两个字段。读取 `bodyBytes` 并返回 `{ body: { bytes } }` 可替换解码后的正文。设备能力无法确认时，只能停用已有字节规则。
 
 同一个 MatchGroup 内的条件使用 AND，多个匹配组使用 OR。生成规则前应先
 读取 get_rewrite_schema，确认当前实现接受的字段和 action 值。

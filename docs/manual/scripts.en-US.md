@@ -88,13 +88,17 @@ Action scope=request/response and JS config.phase=header/body are separate dimen
 
 ### Read and write HTTP bytes
 
-Use **Bytes** for a complete binary request or response. First check that `GET /api/rewrite/capabilities` advertises `http_script_binary_body` version 1. In MCP, use `get_rewrite_schema`. Limit the rule to your authorized host and path, select an HTTP **request body** or **response body** JavaScript action, and choose **Bytes**. The decoded action config below uses script ID 7. Send it as a JSON string in `action.config`.
+Use **Bytes** for a complete binary request or response. First check that `GET /api/rewrite/capabilities` advertises `http_script_binary_body` and `http_script_scoped_mime` version 1. In MCP, use `get_rewrite_schema`. Limit the rule to your authorized host and path, select an HTTP **request body** or **response body** JavaScript action, and choose **Bytes**. The decoded action config below uses script ID 7. Send it as a JSON string in `action.config`.
 
 ~~~json
-{"script_id":7,"phase":"body","body_mode":"bytes"}
+{"script_id":7,"phase":"body","body_mode":"bytes_scoped","body_mime_types":["application/octet-stream","application/x-protobuf"]}
 ~~~
 
-For binary traffic, add the exact media type, such as `application/octet-stream` or `application/x-protobuf`, to **`rewrite.js_binary_mime_types` on the device**. This list starts empty. Wildcards do not grant binary access. Keep the text MIME allowlist nonempty. Declared text types still use that allowlist. An absent, invalid or conflicting Content-Type skips byte scripts. Importing a rule never changes the device list.
+Choose **Custom** for an exact set of types on one action. The example runs for `application/octet-stream` or `application/x-protobuf`, even when the device binary list is empty. It skips `application/pdf` even if the device allows PDF. The original Content-Type controls dispatch. Missing, invalid or conflicting headers skip byte handlers.
+
+Use 1–64 concrete types per action, each at most 128 ASCII bytes after trimming. Lists are lowercased, sorted and deduplicated. Omit parameters, wildcards, streaming types, multipart and gRPC. Separate actions may use the same type. All matching actions retain their order.
+
+To inherit binary types from `rewrite.js_binary_mime_types` instead, select the device setting and send `{"script_id":7,"phase":"body","body_mode":"bytes"}`. This mode needs only `http_script_binary_body` v1. The device list starts empty. Both modes require a nonempty text allowlist and respect it for text types. When sharing a rule, select the types needed by any inherited byte action for the shared copy. Recipients import it normally. No device settings change.
 
 Each handler sees one private `Uint8Array` in `bodyBytes`, even for valid UTF-8. Byte mode omits `bodyText` and `bodyBase64`. For this example, bind each direction separately and feed both handlers the sample `4C 01 00 FF 80`.
 

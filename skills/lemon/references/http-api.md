@@ -50,7 +50,7 @@ Read the complete [rules/action reference](https://raw.githubusercontent.com/lem
 | Method / path | Input |
 | --- | --- |
 | GET /api/rewrite | Bare array of policies with portable groups, except protected content |
-| GET /api/rewrite/capabilities | Read live http_script_binary_body, request_target_rewrite, host_wildcards and multipart request body flags, and portable_schema_versions |
+| GET /api/rewrite/capabilities | Read live http_script_binary_body, http_script_scoped_mime, request_target_rewrite, host_wildcards and multipart request body flags, and portable_schema_versions |
 | POST /api/rewrite | JSON {"rule":{name,enabled,priority},"groups":[...]} |
 | PUT /api/rewrite | Same complete payload, with existing rule.id |
 | DELETE /api/rewrite | Query id = policy's numeric ID |
@@ -99,7 +99,9 @@ Minimal side-effect-free package to validate (add name to create, id to update):
 
 Create the script, read back its actual id, then bind an action with the relevant scope and string config containing script_id and phase. A saved package by itself is not a traffic rule.
 
-For HTTP byte actions, require http_script_binary_body supported=true and version 1, modes including bytes, scopes including request and response, input bodyBytes, outputs including bytes/base64/text, and portable_schema_version 7. Require explicit phase=body and body_mode=bytes in the js config. Verify the exact binary MIME permission on the device. A missing Content-Type skips byte handlers. Do not drop body_mode to force an older phone to accept an edit.
+For HTTP byte actions, require http_script_binary_body supported=true and version 1, modes including bytes, scopes including request and response, input bodyBytes, outputs including bytes/base64/text, and portable_schema_version 7. Set phase=body on the HTTP js action. For inheritance use body_mode=bytes and omit body_mime_types. Binary types then come from rewrite.js_binary_mime_types. Missing or conflicting Content-Type skips byte handlers.
+
+For custom types, also require http_script_scoped_mime supported=true, version=1, modes including bytes_scoped, both HTTP scopes, field=body_mime_types, max_types=64, max_type_bytes=128 and portable_schema_version=8. Use body_mode=bytes_scoped with 1–64 exact MIME strings in body_mime_types. The action list takes precedence over binary device settings. In direct requests put http_script_scoped_mime_version=1 alongside rule and groups when creating, editing or enabling a scoped policy, including edits that remove its last scoped action. Preserve the complete groups. With missing support, only disable an existing rule by PUT with enabled_only=true, rule.enabled=false and no remote changes. See [action examples](https://raw.githubusercontent.com/lemonXGroup/lemon-mcp/main/docs/reference/rewrite-rules.md#http-script-bytes).
 
 ## Remote script sources
 

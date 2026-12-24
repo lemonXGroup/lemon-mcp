@@ -1993,7 +1993,7 @@
     },
     {
       "name": "upsert_rewrite_rule",
-      "description": "Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks host wildcard and HTTP script byte support before saving. When byte support is unavailable, an existing policy can only be disabled with its original groups and no remote changes. To update, ensure the rule object has an 'id'. Returns id_text and persisted/runtime_applied/apply_deferred. If persisted=true, use that id for changes or retry reload; never create a duplicate after a runtime failure.",
+      "description": "Add or update a rewrite policy with ordered MatchGroups. Supports host/path/query/method conditions and URL expressions. Checks host wildcard, HTTP script byte and per-action MIME support before saving. When byte support is unavailable, an existing policy can only be disabled with its original groups and no remote changes. To update, use the original id and preserve all intended bindings. Returns id_text and persisted/runtime_applied/apply_deferred. If persisted=true, use that id for changes or retry reload.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2004,7 +2004,7 @@
           },
           "groups_json": {
             "type": "string",
-            "description": "JSON string array of MatchGroup objects. Each group has group_key, order, match_mode (default/expression), match_expression, host/path/query/method conditions (AND in default mode) and actions. Host eq/prefix/suffix/contains accept * and ? on supported devices; leading *. includes the root domain. Multiple groups are evaluated in order without short-circuiting. For HTTP request/response js actions, encode {\"script_id\":7,\"phase\":\"body\",\"body_mode\":\"bytes\"} as the config JSON string to read bodyBytes. Omit body_mode for legacy scripts. Check get_rewrite_schema for device support."
+            "description": "JSON string array of MatchGroup objects. Each group has group_key, order, match_mode (default/expression), match_expression, host/path/query/method conditions (AND in default mode) and actions. Host eq/prefix/suffix/contains accept * and ? on supported devices. Leading *. includes the root domain. Groups run in order without short-circuiting. To read bodyBytes in a request/response js action, encode {\"script_id\":7,\"phase\":\"body\",\"body_mode\":\"bytes_scoped\",\"body_mime_types\":[\"application/octet-stream\"]} as a config string. Use 1–64 exact types. For device inheritance use body_mode=\"bytes\" without body_mime_types. Omit both for text. Check get_rewrite_schema for device support."
           },
           "remote_scripts_json": {
             "description": "Optional JSON array from prepare_remote_rewrite_script. New resources: {temporary_id:string,name,token}, IDs 9000000000000000..9007199254740991 referenced by actions. Shared source edits: {temporary_id:string,script_id,source_generation,active_revision,name,token}, using current metadata. The iPhone commits resources and the parent rule atomically.",
@@ -2048,7 +2048,7 @@
     },
     {
       "name": "get_rewrite_schema",
-      "description": "Returns the rewrite policy and action schema, including live device support for HTTP script bodyBytes and URL/Query actions. Check device MIME settings separately.",
+      "description": "Returns the rewrite policy and action schema, including live device support for HTTP script bodyBytes, per-action MIME types and URL/Query actions.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

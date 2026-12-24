@@ -64,7 +64,7 @@
 5. 停用单条规则通过 upsert 设置 `enabled:false`，并保留其余完整内容。删除使用 `delete_rewrite_rule`；不要把停用改成删除。
 6. 分别核对：接口接受、重新读取的持久化结果、runtime snapshot/reload 结果，以及新产生的真实请求结果。必要时读取 `get_rewrite_debug_events` 和限量系统日志。保存成功和重载成功都不能单独证明改写符合要求。
 
-绑定 HTTP 字节脚本前，用 `get_rewrite_schema` 确认设备支持 `http_script_binary_body` 第 1 版。设置 `phase="body"` 和 `body_mode="bytes"`，在设备的 `rewrite.js_binary_mime_types` 中放行精确的二进制类型。读取 `bodyBytes` 并返回 `{ body: { bytes } }` 可替换解码后的正文。 旧文本动作省略模式。设备能力无法确认时，停用已有字节规则只修改启用状态。
+绑定 HTTP 字节脚本前，使用 `get_rewrite_schema` 检查设备能力。若要让类型随规则分享，请确认设备支持 `http_script_binary_body` 和 `http_script_scoped_mime` 第 1 版。在动作配置中设置 `phase="body"`、`body_mode="bytes_scoped"` 和 `body_mime_types=["application/octet-stream"]`。请求和响应动作各自匹配自己的精确清单。导入规则无需额外确认或修改设备配置。如需继承全局 `rewrite.js_binary_mime_types`，使用 `body_mode="bytes"` 并省略清单。文本模式省略这两个字段。读取 `bodyBytes` 并返回 `{ body: { bytes } }` 可替换解码后的正文。设备能力无法确认时，只能停用已有字节规则。
 
 ## 按任务读文档
 
